@@ -1,3 +1,12 @@
+## 2.14.20 — Overlay inglese integrale adattivo
+
+- Introduce un secondo tipo di overlay direttamente sopra la pagina PDF: quando i rettangoli OCR non sono completi o non sono sicuri, visualizza il testo inglese già salvato in uno strato scorrevole dentro la pagina, senza obbligare a cambiare modalità.
+- Mantiene la preferenza per gli overlay OCR tipografici completi e revisionati. Lo strato adattivo è chiaramente etichettato come impaginazione adattata, **non** come sostituzione certificata dei singoli blocchi.
+- Il PDF originale resta intatto e consultabile sulla stessa pagina tramite «Mostra originale» / «Mostra inglese», con posizione di scorrimento preservata; nessun contenuto HTML non attendibile viene interpretato.
+- Si attiva soltanto per contenuti scientifici con pubblicazione e SHA-256 del PDF effettivo verificati e traduzione inglese salvata per la pagina; pagine mancanti o non verificate restano originali.
+- Anche la lettura scientifica continua usa l'overlay adattivo dentro il PDF per le pagine senza OCR integrale; non produce false approvazioni OCR e non usa API AI a pagamento.
+- Nuovi test automatici per autenticazione della pagina, modalità originale/inglese, testo integrale e assenza di regressioni nelle maschere OCR.
+
 ## 2.14.19 — Disponibilità inglese visibile nel Reader
 
 - Una sola richiesta pubblica, di sola lettura e senza AI, indica quali pagine della pubblicazione scientifica hanno una traduzione inglese salvata e quali hanno un overlay OCR approvato e completo.
