@@ -548,3 +548,64 @@
 .ires-pdf-page-slot[data-english=overlay] .ires-pdf-page-number{background:#e0f3e8;color:#146c47;opacity:1;font-weight:700}
 .ires-pdf-page-slot[data-english=text] .ires-pdf-page-number{background:#e3efff;color:#205d9b;opacity:1;font-weight:700}
 @media(max-width:720px){.ires-pdf-availability-panel{padding:9px 7px}.ires-pdf-availability-panel button{font-size:10px;padding:6px}.ires-pdf-availability-current{padding:4px 6px!important;font-size:10px!important}}
+
+/* Adaptive full-page English overlay. This is separate from the certified
+   source-rectangle OCR overlay; the underlying PDF canvas is never mutated. */
+.ires-pdf-page-slot .ires-pdf-page-sheet-overlay,
+.ires-pdf-single-page .ires-pdf-page-sheet-overlay,
+.ires-pdf-reading-pdf .ires-pdf-page-sheet-overlay{
+ position:absolute;inset:0;z-index:16;
+ display:flex;flex-direction:column;
+ box-sizing:border-box;overflow:hidden;
+ background:rgba(255,255,255,.985);
+ color:#193243;border:1px solid rgba(17,63,90,.16);
+ font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+ pointer-events:auto;user-select:text;-webkit-user-select:text;
+}
+.ires-pdf-page-sheet-toolbar{
+ display:flex;align-items:center;justify-content:space-between;
+ flex-wrap:wrap;gap:6px;flex-shrink:0;
+ min-height:30px;padding:7px 10px;
+ background:#eef4f7;color:#173b54;border-bottom:1px solid #d6e3ea;
+ font-size:clamp(11px,calc(12px * var(--ires-sheet-scale,1)),15px);
+}
+.ires-pdf-page-sheet-toolbar strong{font-weight:700;line-height:1.35}
+.ires-pdf-page-sheet-toggle{
+ display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+ border:1px solid #bed3de;background:#fff;color:#165374;
+ border-radius:6px;padding:5px 9px;
+ font:650 12px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+.ires-pdf-page-sheet-toggle:focus-visible,
+.ires-pdf-page-sheet-text:focus-visible{outline:2px solid #1974a3;outline-offset:-2px}
+.ires-pdf-page-sheet-text{
+ flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;
+ box-sizing:border-box;padding:clamp(12px,2.4vw,27px);
+ scrollbar-width:thin;overflow-wrap:anywhere;white-space:normal;
+ font-size:clamp(12px,calc(14px * var(--ires-sheet-scale,1)),20px);
+ line-height:1.58;
+}
+.ires-pdf-page-sheet-note{
+ margin:0 0 1.1em!important;color:#526d7c;
+ font-size:.8em!important;line-height:1.4!important;font-weight:600;
+}
+.ires-pdf-page-sheet-paragraph{
+ margin:0 0 1.05em!important;padding:0!important;
+ color:#152e40!important;font:inherit!important;
+ line-height:1.58!important;white-space:pre-wrap;
+}
+.ires-pdf-page-sheet-overlay.is-showing-original{
+ background:transparent!important;border-color:transparent!important;
+ pointer-events:none;user-select:none;
+}
+.ires-pdf-page-sheet-overlay.is-showing-original .ires-pdf-page-sheet-toolbar{
+ pointer-events:auto;align-self:flex-end;margin:6px;border:1px solid #c8d8e0;
+ border-radius:8px;box-shadow:0 2px 9px #132f4933;
+}
+.ires-pdf-page-sheet-overlay.is-showing-original .ires-pdf-page-sheet-toolbar strong,
+.ires-pdf-page-sheet-overlay.is-showing-original .ires-pdf-page-sheet-text{display:none!important}
+@media(max-width:720px){
+ .ires-pdf-page-sheet-toolbar{padding:5px 7px;min-height:24px}
+ .ires-pdf-page-sheet-toggle{padding:4px 7px;font-size:11px}
+ .ires-pdf-page-sheet-text{padding:10px;font-size:12px;line-height:1.5}
+}
