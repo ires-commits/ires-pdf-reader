@@ -24,7 +24,14 @@ function get_option($key,$default=false){global $read_only;return $key==='ires_p
 function ires_ps_ft_pdf_data($id){global $pdf_hash;return ['id'=>10,'url'=>$id===95415?'https://example.com/marriages.pdf':'https://example.com/other.pdf','hash'=>$pdf_hash];}
 class FakeWpdb {
  public $prefix='wp_';public $posts='wp_posts';public $postmeta='wp_postmeta';public $ids=[95415];public $row;public $translationRows=[];public $overlayRows=[];public $overlayTableExists=true;
- function prepare($query,...$args){return $query;}
+ function prepare($query,...$args){
+  if(count($args)===1&&is_array($args[0]))$args=$args[0];
+  foreach($args as $arg){
+   $replacement=is_int($arg)?(string)$arg:"'".str_replace("'","''",(string)$arg)."'";
+   $query=preg_replace('/%[ds]/',$replacement,$query,1);
+  }
+  return $query;
+ }
  function get_col($query){check(strpos($query,"m.meta_key='pdf_principale'")!==false,'Exact canonical meta lookup required');check(strpos($query,'LIMIT 2')!==false,'Bound ambiguity lookup');return $this->ids;}
  function esc_like($text){return $text;}
  function get_var($query){return strpos($query,'ocr_overlays')!==false?($this->overlayTableExists?'wp_ires_ps_ocr_overlays':''):'wp_ires_ps_translated_pages';}
