@@ -34,6 +34,8 @@ jobs:
         run: node tests/ocr-reviewed-mask-contract.cjs
       - name: Test scientific English availability badges and binding
         run: node tests/scientific-availability-contract.cjs
+      - name: Test full-page adaptive English sheet and original PDF toggle
+        run: node tests/scientific-sheet-overlay.cjs
       - name: Check package structure
         shell: bash
         run: |
