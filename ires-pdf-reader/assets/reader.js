@@ -1299,21 +1299,36 @@ async function render(url,title,root,token,citation=''){
    try{
     await original.render({canvasContext:canvas.getContext('2d'),viewport:raster}).promise;
     if(token!==session||!frame.isConnected)return false;
-    const {unfitted}=paintTranslationBlocks(frame,entry,number,pdfScale);
-    if(unfitted){frame.remove();article.hidden=false;return false;}
-    const layer=el('div','ires-pdf-text-layer');
-    layer.style.width=view.width+'px';layer.style.height=view.height+'px';
-    layer.style.setProperty('--scale-factor',String(pdfScale));
-    frame.append(layer);
-    try{
-     const content=await original.getTextContent();
-     if(token!==session||!frame.isConnected)return false;
-     await pdfjs.renderTextLayer({textContentSource:content,container:layer,viewport:view,textDivs:[]}).promise;
-     if(frame.isConnected)highlightText(layer);
-    }catch(error){console.warn('IRES hybrid PDF text layer',error);}
-    if(!frame.isConnected)return false;
-    markHybridOverlayPassage(frame,number);
-    section.dataset.presentation='overlay';
+    let sheetShown=scientificPagePresentation(entry)==='sheet-overlay';
+    if(sheetShown){
+     if(!paintScientificPageSheet(frame,number,entry,pdfScale)){frame.remove();article.hidden=false;return false;}
+    }else{
+     const {unfitted}=paintTranslationBlocks(frame,entry,number,pdfScale);
+     if(unfitted){
+      // A verified OCR map may stop fitting at narrow zoom. Never display
+      // some English on top of a partially Italian page.
+      frame.querySelectorAll('.ires-pdf-translation-overlay,.ires-pdf-translation-mask').forEach(node=>node.remove());
+      if(entry.pdfVerified&&entry.readingComplete){
+       sheetShown=paintScientificPageSheet(frame,number,{...entry,ocrOverlay:false,verifiedOverlay:false},pdfScale);
+      }
+      if(!sheetShown){frame.remove();article.hidden=false;return false;}
+     }
+    }
+    if(!sheetShown){
+     const layer=el('div','ires-pdf-text-layer');
+     layer.style.width=view.width+'px';layer.style.height=view.height+'px';
+     layer.style.setProperty('--scale-factor',String(pdfScale));
+     frame.append(layer);
+     try{
+      const content=await original.getTextContent();
+      if(token!==session||!frame.isConnected)return false;
+      await pdfjs.renderTextLayer({textContentSource:content,container:layer,viewport:view,textDivs:[]}).promise;
+      if(frame.isConnected)highlightText(layer);
+     }catch(error){console.warn('IRES hybrid PDF text layer',error);}
+     if(!frame.isConnected)return false;
+     markHybridOverlayPassage(frame,number);
+    }
+    section.dataset.presentation=sheetShown?'sheet-overlay':'overlay';
     section.dataset.readingState='ready';
     return true;
    }catch(error){
