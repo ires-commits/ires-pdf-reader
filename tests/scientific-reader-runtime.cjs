@@ -100,6 +100,7 @@ function node(tag,cls,text){return {tag,cls,text,children:[],attrs:{},setAttribu
  assert.equal(decision(null,true),'pdf','Missing source returns to original PDF');
  let navigationCalls=[];
  const navigationState={translationMode:true,page:8,translationActivePage:7,readingMode:true,
+ updateAvailabilityCurrent:()=>{},
   readingAutoOptOut:true,scientificReadingEnabled:()=>true,
   renderScientificReadingView:()=>navigationCalls.push('render'),
   jumpReadingPage:(n)=>navigationCalls.push('scroll:'+n)};
