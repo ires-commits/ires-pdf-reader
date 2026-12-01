@@ -11,6 +11,10 @@ final class IRES_PDF_Scientific_Translations {
    'methods'=>'GET','callback'=>[__CLASS__,'read'],'permission_callback'=>'__return_true',
    'args'=>['publication_id'=>['required'=>true,'type'=>'integer'],'page'=>['required'=>true,'type'=>'integer'],'language'=>['default'=>'en','type'=>'string'],'pdf_url'=>['type'=>'string']]
   ]);
+  register_rest_route('ires-pdf-reader/v1','/scientific-availability',[
+   'methods'=>'GET','callback'=>[__CLASS__,'availability'],'permission_callback'=>'__return_true',
+   'args'=>['publication_id'=>['required'=>true,'type'=>'integer'],'pdf_url'=>['required'=>true,'type'=>'string']]
+  ]);
  }
  /** URL fragments identify a page, never a different PDF; queries remain significant. */
  static function pdf_identity($url){
@@ -58,6 +62,61 @@ final class IRES_PDF_Scientific_Translations {
   if(!$pdf||empty($pdf['hash'])||!preg_match('/^[a-f0-9]{64}$/i',(string)$pdf['hash']))
    return new WP_Error('ires_pdf_scientific_mismatch','Il PDF non corrisponde alla pubblicazione',['status'=>409]);
   return rest_ensure_response(['publication_id'=>$id,'pdf_url'=>$pdf['url'],'pdf_hash'=>strtolower($pdf['hash'])]);
+ }
+
+ /** A lightweight, read-only manifest of stored English and verified OCR pages. */
+ static function availability($request){
+  global $wpdb;
+  $id=absint($request['publication_id']??0);
+  if(!$id||get_post_type($id)!=='pubblicazione'||get_post_status($id)!=='publish')
+   return new WP_Error('ires_pdf_availability_not_public','Pubblicazione non pubblica',['status'=>404]);
+  $url=(string)($request['pdf_url']??'');
+  $pdf=self::matches_pdf($id,$url);
+  if(!$url||!$pdf||empty($pdf['hash'])||!preg_match('/^[a-f0-9]{64}$/i',(string)$pdf['hash']))
+   return new WP_Error('ires_pdf_availability_mismatch','PDF non corrispondente alla pubblicazione',['status'=>409]);
+  $hash=strtolower((string)$pdf['hash']);
+  $table=$wpdb->prefix.'ires_ps_translated_pages';
+  if($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($table)))!==$table)
+   return new WP_Error('ires_pdf_availability_unavailable','Archivio traduzioni non disponibile',['status'=>503]);
+
+  // MySQL computes the English SHA-256 without transferring page texts.
+  $rows=$wpdb->get_results($wpdb->prepare(
+   "SELECT page_number,source_hash,SHA2(translated_text,256) AS translation_hash FROM `".esc_sql($table)."`
+    WHERE publication_id=%d AND language='en' AND pdf_hash=%s AND TRIM(translated_text)<>'' ORDER BY page_number",
+   $id,$hash));
+  if(!is_array($rows))return new WP_Error('ires_pdf_availability_query','Impossibile leggere le traduzioni',['status'=>503]);
+  $translated=[];
+  foreach($rows as $item){
+   $page=(int)$item->page_number;
+   if($page<1||$page>100000)continue;
+   $translated[$page]=['source_hash'=>strtolower((string)$item->source_hash),
+    'translation_hash'=>strtolower((string)$item->translation_hash)];
+  }
+  $overlayPages=[];
+  // OCR tables and classes are optional; saved English remains visible.
+  if($translated&&class_exists('IRES_PS_OCR_Overlay')&&class_exists('IRES_PS_OCR_Workbench')){
+   $overlays=IRES_PS_OCR_Overlay::table();
+   if($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($overlays)))===$overlays){
+    $approved=$wpdb->get_results($wpdb->prepare(
+     "SELECT page_number,source_hash,translation_hash,source_blocks,blocks,approved_by FROM `".esc_sql($overlays)."`
+      WHERE publication_id=%d AND language='en' AND pdf_hash=%s AND status='active' ORDER BY page_number",
+     $id,$hash));
+    foreach((is_array($approved)?$approved:[]) as $item){
+     $page=(int)$item->page_number;
+     if(!isset($translated[$page])||(int)$item->approved_by<1)continue;
+     $saved=$translated[$page];
+     if($item->source_hash!==''&&!hash_equals($saved['source_hash'],strtolower((string)$item->source_hash)))continue;
+     if($item->translation_hash!==''&&!hash_equals($saved['translation_hash'],strtolower((string)$item->translation_hash)))continue;
+     $blocks=json_decode((string)$item->blocks,true);
+     if(!is_array($blocks)||!$blocks||((int)$item->source_blocks>0&&count($blocks)<(int)$item->source_blocks))continue;
+     $overlayPages[]=$page;
+    }
+   }
+  }
+  $pages=array_keys($translated);
+  sort($pages,SORT_NUMERIC);sort($overlayPages,SORT_NUMERIC);
+  return rest_ensure_response(['schemaVersion'=>1,'publication_id'=>$id,'pdf_hash'=>$hash,
+   'language'=>'en','translated_pages'=>$pages,'overlay_pages'=>$overlayPages]);
  }
  static function read($request){
   global $wpdb;
