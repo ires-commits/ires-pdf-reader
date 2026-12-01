@@ -70,6 +70,7 @@ function node(tag,cls,text){return {tag,cls,text,children:[],attrs:{},setAttribu
  });
  assert.equal(saved.scientificText,translation.translation);
  assert.equal(saved.readingComplete,true,'Unaligned page has the entire saved English version');
+ assert.equal(saved.pdfVerified,true,'Full English sheet is bound to the exact PDF hash');
  assert.equal(saved.verifiedOverlay,false);
  assert.equal(saved.layoutGenerated,false);
  assert.equal(saved.blocks.length,0,'Full-page text must not invent block associations');
@@ -88,7 +89,14 @@ function node(tag,cls,text){return {tag,cls,text,children:[],attrs:{},setAttribu
  assert.equal(completeOcr.readingComplete,true,'Full OCR overlay also exposes the complete saved text for manual reading');
  const decision=(entry,automatic=false,optOut=false)=>vm.runInNewContext(readingPolicy+';scientificReadingAction(entry,automatic,optOut)',{entry,automatic,optOut});
  const unapproved={scientific:true,verifiedOverlay:false,readingComplete:true,scientificText:translation.translation};
- assert.equal(decision(unapproved),'reading','Unapproved pages automatically show full English text');
+ assert.equal(decision(unapproved),'reading','Unverified source identity cannot trigger a page overlay');
+ const sheetEntry={...unapproved,pdfVerified:true};
+ assert.equal(decision(sheetEntry),'keep','PDF-bound English stays in the full-page overlay rather than switching views');
+ assert.equal(decision(sheetEntry,true),'pdf','Automatic English uses the original PDF with an adaptive sheet');
+ assert.equal(vm.runInNewContext(readingPolicy+';scientificPagePresentation(entry)',{entry:sheetEntry}),'sheet-overlay');
+ assert.equal(vm.runInNewContext(readingPolicy+';scientificPagePresentation(entry)',{entry:unapproved}),'optimized');
+ assert.equal(vm.runInNewContext(readingPolicy+';scientificPagePresentation(entry)',{entry:{...sheetEntry,readingComplete:false}}),'missing');
+
  assert.equal(decision({...unapproved,verifiedOverlay:true,partial:true}),'reading','Partial overlays never mix Italian and English in automatic reading');
   const approved={...unapproved,ocrOverlay:true,verifiedOverlay:true,partial:false,blocks:[{translation:'English text'}]};
   assert.equal(decision(approved),'keep','Only fully reviewed OCR stays on original PDF');
@@ -114,7 +122,12 @@ function node(tag,cls,text){return {tag,cls,text,children:[],attrs:{},setAttribu
   readingMode:false,readingStack:null,readingRenderedPage:0,readingRenderedEntry:null,translationStatus:status,
   setReadingMode:(enabled,auto)=>modeCalls.push([enabled,auto]),renderReadingView:()=>modeCalls.push('render')};
  vm.runInNewContext(readingPolicy+readingSync+';syncScientificReading(8,entry)',syncEnvironment);
- assert.deepEqual(modeCalls,[[true,true]],'Full saved English automatically opens in optimized reading view');
+ assert.deepEqual(modeCalls,[[true,true]],'A page without verified PDF binding retains the legacy optimized fallback');
+ modeCalls=[];
+ Object.assign(syncEnvironment,{entry:sheetEntry});
+ vm.runInNewContext(readingPolicy+readingSync+';syncScientificReading(8,entry)',syncEnvironment);
+ assert.deepEqual(modeCalls,[],'Verified adaptive sheet stays above the original PDF page');
+
  modeCalls=[];
  Object.assign(syncEnvironment,{readingMode:true,readingAutomatic:true,readingStack:{isConnected:true},
    entry:approved});
