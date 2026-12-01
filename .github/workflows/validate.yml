@@ -32,6 +32,8 @@ jobs:
         run: node tests/scientific-stored-translation-contract.cjs
       - name: Test reviewed OCR masks and legacy v1 compatibility
         run: node tests/ocr-reviewed-mask-contract.cjs
+      - name: Test scientific English availability badges and binding
+        run: node tests/scientific-availability-contract.cjs
       - name: Check package structure
         shell: bash
         run: |

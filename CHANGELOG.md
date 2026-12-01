@@ -1,3 +1,10 @@
+## 2.14.19 — Disponibilità inglese visibile nel Reader
+
+- Una sola richiesta pubblica, di sola lettura e senza AI, indica quali pagine della pubblicazione scientifica hanno una traduzione inglese salvata e quali hanno un overlay OCR approvato e completo.
+- Pagine EN evidenziate nella navigazione, nelle miniature e nel numero di pagina durante lo scorrimento. Blu = testo inglese salvato; verde = overlay inglese verificato sul PDF originale. Le bozze non sono segnalate come attive.
+- Riepilogo pagine, pulsante «Prova il prossimo overlay» e aggiornamento manuale dello stato senza riaprire il PDF.
+- Verifiche dell'identità della pubblicazione, hash SHA-256 del PDF effettivamente aperto e vincoli alle traduzioni/approvazioni correnti. Nessuna modifica ai dati e zero costi API AI.
+
 ## 2.14.18 — Lettura scientifica ibrida, pagina per pagina
 
 - Unifica in un unico scorrimento verticale il PDF originale con overlay OCR inglese completo e approvato e la lettura inglese ottimizzata delle pagine senza overlay completo.

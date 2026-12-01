@@ -528,3 +528,23 @@
 .ires-pdf-reading-pdf-reload{font:500 13px/1.5 system-ui,sans-serif;color:#4e6573;text-align:center;padding:10px}
 .ires-pdf-reading-pdf .ires-pdf-reading-shared-target{background:#ffec94!important;color:#172e3f!important}
 @media(max-width:720px){.ires-pdf-reading-pdf{margin-inline:auto}}
+
+
+/* v2.14.19 — English availability independent of reading mode. */
+.ires-pdf-availability-panel[hidden],.ires-pdf-availability-current[hidden]{display:none!important}
+.ires-pdf-availability-panel{align-self:stretch;margin:2px 3px 8px;padding:11px 10px;border:1px solid #d5e5ea;border-radius:11px;background:#f7fbfc;color:#234758;font:500 12px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.ires-pdf-availability-summary{margin:0 0 7px;font-size:12px;font-weight:720;line-height:1.55}
+.ires-pdf-availability-keys{font-size:11px;color:#516777;margin-bottom:9px}
+.ires-pdf-availability-panel button{display:inline-flex;align-items:center;justify-content:center;max-width:100%;margin:2px 4px 2px 0;padding:7px 8px;border:1px solid #b7d2dc;border-radius:7px;background:white;color:#1b5265;font:650 11px/1.25 system-ui,sans-serif;cursor:pointer;text-align:center}
+.ires-pdf-availability-panel button:hover{background:#e8f4f6}
+.ires-pdf-availability-panel button:disabled{opacity:.52;cursor:default}
+.ires-pdf-availability-current{display:inline-flex;align-items:center;justify-content:center;padding:5px 8px!important;border-radius:999px;font:700 11px/1 system-ui,sans-serif!important;white-space:nowrap}
+.ires-pdf-availability-current[data-english=overlay],.ires-pdf-thumb-english[data-english=overlay]{background:#e0f3e8;color:#146c47}
+.ires-pdf-availability-current[data-english=text],.ires-pdf-thumb-english[data-english=text]{background:#e3efff;color:#205d9b}
+.ires-pdf-thumb-english{display:inline-block;margin-top:5px;border-radius:999px;padding:3px 9px;font:700 10px/1.25 system-ui,-apple-system,sans-serif;white-space:nowrap}
+.ires-pdf-thumb[data-english=overlay]{border-left:4px solid #198655}
+.ires-pdf-thumb[data-english=text]{border-left:4px solid #357fcd}
+.ires-pdf-thumb.is-current{outline:2px solid #165b80;outline-offset:-2px}
+.ires-pdf-page-slot[data-english=overlay] .ires-pdf-page-number{background:#e0f3e8;color:#146c47;opacity:1;font-weight:700}
+.ires-pdf-page-slot[data-english=text] .ires-pdf-page-number{background:#e3efff;color:#205d9b;opacity:1;font-weight:700}
+@media(max-width:720px){.ires-pdf-availability-panel{padding:9px 7px}.ires-pdf-availability-panel button{font-size:10px;padding:6px}.ires-pdf-availability-current{padding:4px 6px!important;font-size:10px!important}}

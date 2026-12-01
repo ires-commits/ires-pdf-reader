@@ -27,6 +27,18 @@ async function resolveScientificPublication(url,candidate){
   return {id,pdfHash:data.pdf_hash.toLowerCase()};
  }catch(error){return {error:true};}
 }
+
+ // A page is marked only when the server's manifest matches the actual
+ // publication and PDF hash. Review drafts never appear in overlay_pages.
+ function scientificAvailabilityFromPayload(payload,id,pdfHash,pageCount){
+  if(!payload||payload.schemaVersion!==1||payload.publication_id!==id||
+     payload.pdf_hash!==pdfHash||payload.language!=='en'||
+     !Array.isArray(payload.translated_pages)||!Array.isArray(payload.overlay_pages))return null;
+  const valid=n=>Number.isSafeInteger(n)&&n>=1&&n<=pageCount;
+  const translated=new Set(payload.translated_pages.filter(valid));
+  const overlays=new Set(payload.overlay_pages.filter(n=>valid(n)&&translated.has(n)));
+  return {translated,overlays};
+ }
 // Decide whether a scientific page should show its complete saved English text
 // instead of a mixed-language or unapproved PDF overlay. No AI provider calls.
 function scientificReadingAction(entry,automatic,optOut){
@@ -251,6 +263,9 @@ async function render(url,title,root,token,citation=''){
   pt:['Traduzir','Original','A traduzir','Traduzir este documento para português?','Traduzir','Agora não','Página','Ferramentas','Pesquisar','Ajustar','Página única','Contínuo','Tradução','Miniaturas','Índice','Resultados','Marcadores','Notas','Ouvir','Pausa','Citação','Partilhar','Fechar','Mostrar no PDF','Mostrar original','Página anterior','Página seguinte','Tradução indisponível']
  };
  const t=(index)=>labels[uiLang][index];
+ const availabilityI18n=uiLang==='it'?
+  {pages:'Pagine inglesi',active:'Overlay verificati',overlay:'EN · PDF',text:'EN · testo',next:'Prova il prossimo overlay',refresh:'Aggiorna',loading:'Verifico le pagine in inglese…',failed:'Stato EN non disponibile: riprova',jump:'Vai a pagina',hint:'Blu: inglese in lettura ottimizzata. Verde: overlay sul PDF.'}:
+  {pages:'English pages',active:'Reviewed overlays',overlay:'EN · PDF',text:'EN · text',next:'Try next PDF overlay',refresh:'Refresh',loading:'Checking English pages…',failed:'English status unavailable: retry',jump:'Go to page',hint:'Blue: saved English text. Green: reviewed PDF overlay.'};
  const content=el('div','ires-pdf-viewer');root.append(content);
  root.setAttribute('lang',uiLang);
  const status=el('div','ires-pdf-status','Caricamento documento…');content.append(status);
@@ -289,7 +304,8 @@ async function render(url,title,root,token,citation=''){
  [['0.75','0,75×'],['1','1×'],['1.25','1,25×'],['1.5','1,5×'],['2','2×']].forEach(([value,label])=>{const option=el('option','',label);option.value=value;speechRate.append(option);});speechRate.value='1';
  const translate=el('button','ires-pdf-translate-action','Traduci');translate.type='button';translate.title='Traduci la selezione o la pagina corrente';
  const passage=el('button','','Link passaggio');passage.type='button';passage.title='Copia un link alla pagina e al testo selezionato';
- navGroup.append(previous,current,total,next);
+ const availabilityCurrent=el('span','ires-pdf-availability-current');availabilityCurrent.hidden=true;
+ navGroup.append(previous,current,total,next,availabilityCurrent);
  zoomGroup.append(minus,zoomLabel,plus,fit);
  viewGroup.append(sidebarToggle,fullscreen);
  searchGroup.append(search,find,prevMatch,nextMatch,searchInfo);
@@ -323,6 +339,13 @@ async function render(url,title,root,token,citation=''){
  const thumbsTab=el('button','','Miniature');thumbsTab.type='button';
  const outlineTab=el('button','','Indice');outlineTab.type='button';
  const thumbList=el('div','ires-pdf-thumb-list');const outlineList=el('div','ires-pdf-outline-list');outlineList.hidden=true;
+ const availabilityPanel=el('div','ires-pdf-availability-panel');availabilityPanel.hidden=true;
+ const availabilitySummary=el('p','ires-pdf-availability-summary');
+ const availabilityKeys=el('div','ires-pdf-availability-keys',availabilityI18n.hint);
+ const availabilityNext=el('button','ires-pdf-availability-next',availabilityI18n.next);availabilityNext.type='button';
+ const availabilityRefresh=el('button','ires-pdf-availability-refresh',availabilityI18n.refresh);availabilityRefresh.type='button';
+ availabilityPanel.append(availabilitySummary,availabilityKeys,availabilityNext,availabilityRefresh);
+ thumbList.append(availabilityPanel);
  const resultsTab=el('button','','Risultati');resultsTab.type='button';
  const resultsList=el('div','ires-pdf-results-list');resultsList.hidden=true;
  const bookmarksTab=el('button','','Segnalibri');bookmarksTab.type='button';
@@ -401,6 +424,97 @@ async function render(url,title,root,token,citation=''){
   const stack=el('div','ires-pdf-continuous');stack.hidden=false;singlePage.hidden=true;viewport.append(stack);
   viewport.classList.add('ires-pdf-touch-continuous');
   const dpr=()=>Math.min(window.devicePixelRatio||1,2);
+
+  let availability=null,availabilityBusy=false;
+  const availabilityMode=n=>availability&&availability.overlays.has(n)?'overlay':
+   (availability&&availability.translated.has(n)?'text':'');
+  function markAvailabilitySlot(slot,n){
+   const mode=availabilityMode(n),label=slot.querySelector('.ires-pdf-page-number');
+   if(mode)slot.dataset.english=mode;else delete slot.dataset.english;
+   if(label){
+    label.textContent=(uiLang==='it'?'Pagina ':'Page ')+n+
+     (mode?' · '+(mode==='overlay'?availabilityI18n.overlay:availabilityI18n.text):'');
+    label.title=mode?(mode==='overlay'?availabilityI18n.active:availabilityI18n.pages):'';
+   }
+  }
+  function markAvailabilityThumbnail(button,n){
+   const mode=availabilityMode(n),old=button.querySelector('.ires-pdf-thumb-english');
+   if(old)old.remove();
+   if(mode){
+    button.dataset.english=mode;
+    const marker=el('span','ires-pdf-thumb-english',mode==='overlay'?availabilityI18n.overlay:availabilityI18n.text);
+    marker.dataset.english=mode;button.append(marker);
+   }else delete button.dataset.english;
+   button.setAttribute('aria-label',availabilityI18n.jump+' '+n+
+    (mode?' — '+(mode==='overlay'?availabilityI18n.active:availabilityI18n.pages):''));
+  }
+  function updateAvailabilityCurrent(){
+   const mode=availabilityMode(page);
+   availabilityCurrent.hidden=!mode;
+   if(mode){
+    availabilityCurrent.dataset.english=mode;
+    availabilityCurrent.textContent=mode==='overlay'?availabilityI18n.overlay:availabilityI18n.text;
+    availabilityCurrent.title=mode==='overlay'?availabilityI18n.active:availabilityI18n.pages;
+   }
+  }
+  function paintAvailabilityMarks(){
+   slots.forEach((slot,i)=>markAvailabilitySlot(slot,i+1));
+   thumbList.querySelectorAll('.ires-pdf-thumb').forEach(button=>markAvailabilityThumbnail(button,Number(button.dataset.page)));
+   updateAvailabilityCurrent();
+  }
+  async function loadScientificAvailability(){
+   if(availabilityBusy||!config.scientificAvailabilityApi||token!==session)return;
+   availabilityBusy=true;
+   try{
+    if(!(await verifyScientificDocument(doc))||token!==session)return;
+    availabilityPanel.hidden=false;
+    availabilitySummary.textContent=availabilityI18n.loading;
+    availabilityRefresh.disabled=true;
+    const endpoint=new URL(config.scientificAvailabilityApi,window.location.href);
+    endpoint.searchParams.set('publication_id',String(scientificPublicationId));
+    endpoint.searchParams.set('pdf_url',url);
+    const response=await fetch(endpoint.toString(),{credentials:'same-origin',cache:'no-store'});
+    if(!response.ok)throw Error('English page status HTTP '+response.status);
+    const manifest=scientificAvailabilityFromPayload(await response.json(),scientificPublicationId,scientificPdfHash,doc.numPages);
+    if(!manifest)throw Error('Mismatched English page status');
+    if(token!==session)return;
+    const previous=availability;availability=manifest;
+    // Newly activated PDFs must not reuse the earlier optimized-reading cache.
+    for(const n of availability.overlays){
+     if(!previous||!previous.overlays.has(n)){
+      translationCache.delete('en:'+n);translationFailures.delete('en:'+n);
+     }
+    }
+    availabilitySummary.textContent=availabilityI18n.pages+': '+availability.translated.size+'/'+doc.numPages+
+     ' · '+availabilityI18n.active+': '+availability.overlays.size;
+    availabilityNext.disabled=!availability.overlays.size;
+    paintAvailabilityMarks();
+   }catch(error){
+    if(token===session){
+     availability=null;availabilityPanel.hidden=false;
+     availabilitySummary.textContent=availabilityI18n.failed;
+     availabilityNext.disabled=true;paintAvailabilityMarks();
+     console.warn('IRES PDF Reader availability',error);
+    }
+   }finally{
+    availabilityBusy=false;availabilityRefresh.disabled=false;
+   }
+  }
+  availabilityRefresh.onclick=loadScientificAvailability;
+  availabilityNext.onclick=()=>{
+   if(!availability||!availability.overlays.size)return;
+   const listed=[...availability.overlays].sort((a,b)=>a-b);
+   const target=listed.find(n=>n>page)||listed[0];
+   // Test the reviewed English on the original PDF, not an earlier text view.
+   if(readingMode)setReadingMode(false);
+   page=target;current.value=String(page);
+   language.value='en';
+   translationCache.delete('en:'+target);translationFailures.delete('en:'+target);
+   if(!translationMode)setTranslationMode(true);
+   updateAvailabilityCurrent();navigate();
+   if(isNarrow())setSidebar(false);
+  };
+
   let searchTerm=linkedText;
   // A shared passage is one phrase, not a bag of words.
   function paintRange(layer,startNode,startOffset,endNode,endOffset){
@@ -519,6 +633,7 @@ async function render(url,title,root,token,citation=''){
     slot.setAttribute('aria-label','Pagina '+n);
     const label=el('span','ires-pdf-page-number','Pagina '+n);
     slot.append(label);stack.append(slot);slots.push(slot);
+    markAvailabilitySlot(slot,n);
    }
    const selected=slots[Math.min(doc.numPages,Math.max(1,page))-1];
    if(selected)viewport.scrollTop=selected.offsetTop-stack.offsetTop;
@@ -542,7 +657,7 @@ async function render(url,title,root,token,citation=''){
      else if(slot.querySelector('canvas')){slot.querySelector('canvas').remove();const text=slot.querySelector('.ires-pdf-text-layer');if(text)text.remove();}
     }
     if(nearest!==page&&translationMode)readingAutoOptOut=false;
-    page=nearest;current.value=String(page);bookmark.textContent=bookmarks.some(x=>x.page===page)?'★ Segnalibro':'☆ Segnalibro';
+    page=nearest;current.value=String(page);updateAvailabilityCurrent();bookmark.textContent=bookmarks.some(x=>x.page===page)?'★ Segnalibro':'☆ Segnalibro';
     try{localStorage.setItem(storageKey,String(page));}catch(_error){}
     for(const i of wanted){
      if(token!==session||epoch!==modeEpoch||!continuous)break;
@@ -561,6 +676,7 @@ async function render(url,title,root,token,citation=''){
   }
   viewport.addEventListener('scroll',()=>{if(!continuous)return;clearTimeout(scrollTimer);scrollTimer=setTimeout(refreshVisible,100);},{passive:true});
   function navigate(){
+   updateAvailabilityCurrent();
    if(readingMode&&scientificReadingEnabled()){
     readingAutoOptOut=false;
     translationActivePage=page;
@@ -596,8 +712,9 @@ async function render(url,title,root,token,citation=''){
    const until=Math.min(doc.numPages,thumbCount+16);
    for(let n=thumbCount+1;n<=until;n++){
     if(token!==session)break;
-    const button=el('button','ires-pdf-thumb');button.type='button';button.setAttribute('aria-label','Vai a pagina '+n);
-    const thumbCanvas=el('canvas');const label=el('span','',String(n));button.append(thumbCanvas,label);thumbList.insertBefore(button,moreThumbs);
+    const button=el('button','ires-pdf-thumb');button.type='button';button.dataset.page=String(n);
+    const thumbCanvas=el('canvas');const label=el('span','',String(n));button.append(thumbCanvas,label);
+    markAvailabilityThumbnail(button,n);thumbList.insertBefore(button,moreThumbs);
     button.onclick=()=>{page=n;navigate();if(window.matchMedia('(max-width: 720px)').matches){sidebar.hidden=true;sidebarToggle.setAttribute('aria-expanded','false');}};
     try{
      const p=await doc.getPage(n);if(token!==session)break;
@@ -621,7 +738,7 @@ async function render(url,title,root,token,citation=''){
   doc.getOutline().then(items=>{if(token!==session)return;if(items&&items.length)appendOutline(items,outlineList,0);else outlineList.append(el('p','ires-pdf-empty','Questo PDF non contiene un indice navigabile.'));}).catch(()=>{outlineList.append(el('p','ires-pdf-empty','Indice non disponibile.'));});
   async function paint(){
    const id=++renderId;
-   const number=Math.min(doc.numPages,Math.max(1,Number(page)||1));page=number;current.value=String(number);
+   const number=Math.min(doc.numPages,Math.max(1,Number(page)||1));page=number;current.value=String(number);updateAvailabilityCurrent();
    zoomLabel.textContent=Math.round(scale/1.2*100)+'%';
    const p=await doc.getPage(number);if(token!==session||id!==renderId)return;
    const vp=p.getViewport({scale:scale*window.devicePixelRatio});
@@ -1063,7 +1180,7 @@ async function render(url,title,root,token,citation=''){
   function recordReadingPage(number){
    const n=Math.max(1,Math.min(doc.numPages,number));
    if(page!==n){cachedSelection='';cachedPosition=null;}
-   page=n;translationActivePage=n;current.value=String(n);
+   page=n;translationActivePage=n;current.value=String(n);updateAvailabilityCurrent();
    bookmark.textContent=bookmarks.some(x=>x.page===n)?'★ Segnalibro':'☆ Segnalibro';
    try{localStorage.setItem(storageKey,String(n));}catch(_){}
   }
@@ -2037,6 +2154,8 @@ async function render(url,title,root,token,citation=''){
   viewport.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();next.click();}else if(e.key==='ArrowLeft'){e.preventDefault();previous.click();}});
   // Continuous PDF scrolling is the only public PDF viewing mode.
   await setupContinuous();
+  // One read-only request loads the saved English and verified OCR status.
+  loadScientificAvailability().catch(error=>console.warn('IRES PDF availability',error));
   // Shared English links are served strictly from previously saved scientific
   // pages, after the original PDF hash is verified. No provider invocation.
   if(linkedViewReading){
