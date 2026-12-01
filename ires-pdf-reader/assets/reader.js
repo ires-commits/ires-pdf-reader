@@ -43,7 +43,7 @@ async function resolveScientificPublication(url,candidate){
 // instead of a mixed-language or unapproved PDF overlay. No AI provider calls.
 function scientificReadingAction(entry,automatic,optOut){
  if(!entry||entry.scientific!==true)return automatic?'pdf':'keep';
- if(scientificPagePresentation(entry)==='overlay')return automatic?'pdf':'keep';
+ if(['overlay','sheet-overlay'].includes(scientificPagePresentation(entry)))return automatic?'pdf':'keep';
  const complete=entry.readingComplete===true&&typeof entry.scientificText==='string'&&!!entry.scientificText.trim();
  if(!complete)return automatic?'pdf':'keep';
  return optOut?'keep':'reading';
@@ -54,6 +54,11 @@ function scientificPagePresentation(entry){
  if(entry&&entry.scientific===true&&entry.ocrOverlay===true&&
     entry.verifiedOverlay===true&&entry.partial!==true&&
     Array.isArray(entry.blocks)&&entry.blocks.length>0)return 'overlay';
+ // A whole-page English sheet is an in-PDF reading overlay, NOT a reviewer-
+ // approved typographic replacement of the PDF's individual glyph regions.
+ if(entry&&entry.scientific===true&&entry.pdfVerified===true&&
+    entry.readingComplete===true&&typeof entry.scientificText==='string'&&
+    entry.scientificText.trim())return 'sheet-overlay';
  if(entry&&entry.scientific===true&&entry.readingComplete===true&&
     typeof entry.scientificText==='string'&&entry.scientificText.trim())return 'optimized';
  return 'missing';
@@ -224,6 +229,7 @@ async function render(url,title,root,token,citation=''){
     approvedOcr.translation=completeText;
     approvedOcr.readingComplete=true;
    }else approvedOcr.readingComplete=false;
+   approvedOcr.pdfVerified=true;
    return approvedOcr;
   }
   const geometry=await scientificGeometryPage(number);
@@ -247,7 +253,7 @@ async function render(url,title,root,token,citation=''){
   const layoutGenerated=false;
   const original=rows.map(b=>String(b.original||'')).join(' ');
   return {
-    scientific:true,verifiedOverlay:verified,layoutGenerated,blocks,
+    scientific:true,pdfVerified:true,verifiedOverlay:verified,layoutGenerated,blocks,
     readingComplete:true,scientificText:translated,translation:translated,original
   };
  }
@@ -1176,6 +1182,8 @@ async function render(url,title,root,token,citation=''){
   // Scientific English reading is one scrollable document, not one page at a time.
   // Only nearby saved pages are fetched. This path never requests AI translation.
   let readingStack=null,readingPages=[],readingLoads=new Map(),readingScrollTimer=null;
+  // Preserve the reader's scroll and original/English toggle across PDF canvas rerenders.
+  const sheetOverlayState=new Map();
   function scientificReadingEnabled(){return !!scientificPublicationId&&language.value==='en';}
   function recordReadingPage(number){
    const n=Math.max(1,Math.min(doc.numPages,number));
@@ -1322,7 +1330,7 @@ async function render(url,title,root,token,citation=''){
     if(!frame||section.dataset.readingState!=='ready')continue;
     const canvas=frame.querySelector('canvas');
     if(canvas){canvas.width=0;canvas.height=0;canvas.remove();}
-    frame.querySelectorAll('.ires-pdf-text-layer,.ires-pdf-translation-overlay,.ires-pdf-translation-mask').forEach(node=>node.remove());
+    frame.querySelectorAll('.ires-pdf-text-layer,.ires-pdf-translation-overlay,.ires-pdf-translation-mask,.ires-pdf-page-sheet-overlay').forEach(node=>node.remove());
     frame.classList.add('ires-pdf-reading-pdf-unloaded');
     frame.append(el('span','ires-pdf-reading-pdf-reload',uiLang==='it'?'Pagina PDF: scorri per caricare':'PDF page: scroll to load'));
     section.dataset.readingState='';
@@ -1339,7 +1347,7 @@ async function render(url,title,root,token,citation=''){
      if(!entry)entry=await scientificStoredPage(doc,number,'en');
      if(token!==session||!section.isConnected)return;
      if(entry)translationCache.set('en:'+number,entry);
-     if(scientificPagePresentation(entry)==='overlay'){
+     if(['overlay','sheet-overlay'].includes(scientificPagePresentation(entry))){
       if(await paintHybridPdfPage(number,entry,section))return;
       section.querySelectorAll('.ires-pdf-reading-pdf').forEach(node=>node.remove());
      }else section.querySelectorAll('.ires-pdf-reading-pdf').forEach(node=>node.remove());
@@ -1393,7 +1401,7 @@ async function render(url,title,root,token,citation=''){
     const target=page;
     for(let n=Math.max(1,target-1);n<=Math.min(doc.numPages,target+1);n++){
      const section=readingPages[n-1];
-     if(section&&section.dataset.presentation==='overlay'){
+     if(section&&['overlay','sheet-overlay'].includes(section.dataset.presentation)){
       section.dataset.readingState='';
       section.querySelectorAll('.ires-pdf-reading-pdf').forEach(node=>node.remove());
      }
@@ -1407,8 +1415,8 @@ async function render(url,title,root,token,citation=''){
    header.append(el('span','ires-pdf-reading-eyebrow','IRES · READING EXPERIENCE'),
     el('h2','',readingI18n.title),
     el('p','ires-pdf-reading-note',uiLang==='it'?
-     'Lettura continua: PDF originale con overlay nelle pagine verificate, testo ottimizzato nelle altre.':
-     'Continuous reading: original PDF with verified overlays, optimized English on other pages.'));
+     'PDF originale con overlay tipografici verificati oppure testo inglese sovrapposto in impaginazione adattata.':
+     'Original PDF with verified typographic overlays or a full English reading sheet over the PDF.'));
    const back=el('button','ires-pdf-reading-back',readingI18n.back);
    back.type='button';back.onclick=()=>{readingAutoOptOut=true;setReadingMode(false);};
    header.append(back);
@@ -1503,7 +1511,15 @@ async function render(url,title,root,token,citation=''){
    if(readingMode){readingAutoOptOut=true;setReadingMode(false);}
    else{readingAutoOptOut=false;setReadingMode(true);}
   };
-  function clearOverlays(){viewport.querySelectorAll('.ires-pdf-translation-overlay,.ires-pdf-translation-mask,.ires-pdf-page-translation-overlay,.ires-pdf-page-translation-prompt').forEach(node=>node.remove());}
+  function clearOverlays(){
+   viewport.querySelectorAll('.ires-pdf-page-sheet-overlay').forEach(node=>{
+    const n=Number(node.dataset.page),text=node.querySelector('.ires-pdf-page-sheet-text');
+    if(Number.isSafeInteger(n)&&n>0)sheetOverlayState.set(n,{
+     scrollTop:text?text.scrollTop:0,showOriginal:node.classList.contains('is-showing-original')
+    });
+   });
+   viewport.querySelectorAll('.ires-pdf-translation-overlay,.ires-pdf-translation-mask,.ires-pdf-page-translation-overlay,.ires-pdf-page-translation-prompt,.ires-pdf-page-sheet-overlay').forEach(node=>node.remove());
+  }
   function clearTranslationLoading(){root.querySelectorAll('.ires-pdf-translation-loading').forEach(node=>node.remove());}
   function showTranslationLoading(){
    clearTranslationLoading();
@@ -1571,6 +1587,56 @@ async function render(url,title,root,token,citation=''){
    }
    holder.append(panel);
   }
+  // Fallback when exact glyph-region mapping cannot represent all English text.
+  // This is a true in-viewer page overlay, not an approved native PDF layout.
+  // The PDF canvas stays untouched and one click reveals all original graphics.
+  // All saved English text remains accessible by scrolling WITHIN the page.
+  function paintScientificPageSheet(holder,number,entry,displayScale){
+   if(scientificPagePresentation(entry)!=='sheet-overlay')return false;
+   const content=entry.scientificText.trim();
+   if(!content)return false;
+   const sheet=el('section','ires-pdf-page-sheet-overlay');
+   sheet.dataset.page=String(number);
+   sheet.dataset.overlayMode='reading-sheet';
+   sheet.setAttribute('aria-label',(uiLang==='it'?'Overlay inglese integrale, pagina ':'Full English reading overlay, page ')+number);
+   sheet.style.setProperty('--ires-sheet-scale',String(Math.max(.65,Math.min(1.7,displayScale))));
+   const toolbar=el('div','ires-pdf-page-sheet-toolbar');
+   const label=el('strong','',uiLang==='it'?
+    'EN · Pagina '+number+' · Overlay di lettura':'EN · Page '+number+' · Reading overlay');
+   const toggle=el('button','ires-pdf-page-sheet-toggle',uiLang==='it'?'Mostra originale':'Show original');
+   toggle.type='button';
+   toggle.setAttribute('aria-pressed','false');
+   toolbar.append(label,toggle);
+   const reading=el('div','ires-pdf-page-sheet-text');
+   reading.tabIndex=0;
+   reading.setAttribute('role','region');
+   reading.setAttribute('aria-label',uiLang==='it'?'Testo inglese della pagina':'English text on this page');
+   const note=el('p','ires-pdf-page-sheet-note',uiLang==='it'?
+    'Testo inglese salvato · impaginazione adattata, non sostituzione tipografica certificata.':
+    'Saved English text · adapted layout, not certified typographic replacement.');
+   reading.append(note);
+   for(const paragraph of content.split(/\n\s*\n/)){
+    if(paragraph.trim())reading.append(el('p','ires-pdf-page-sheet-paragraph',paragraph.trim()));
+   }
+   sheet.append(toolbar,reading);
+   const previous=sheetOverlayState.get(number);
+   if(previous&&previous.showOriginal)sheet.classList.add('is-showing-original');
+   toggle.textContent=sheet.classList.contains('is-showing-original')?
+    (uiLang==='it'?'Mostra inglese':'Show English'):
+    (uiLang==='it'?'Mostra originale':'Show original');
+   toggle.setAttribute('aria-pressed',String(sheet.classList.contains('is-showing-original')));
+   toggle.onclick=()=>{
+    sheet.classList.toggle('is-showing-original');
+    const original=sheet.classList.contains('is-showing-original');
+    toggle.textContent=original?(uiLang==='it'?'Mostra inglese':'Show English'):
+      (uiLang==='it'?'Mostra originale':'Show original');
+    toggle.setAttribute('aria-pressed',String(original));
+    sheetOverlayState.set(number,{scrollTop:reading.scrollTop,showOriginal:original});
+   };
+   holder.append(sheet);
+   if(previous&&Number.isFinite(previous.scrollTop))reading.scrollTop=previous.scrollTop;
+   return true;
+  }
   // Share the exact established OCR text/mask renderer between the PDF canvas
   // and verified hybrid pages, reporting blocks that fail a fitting check.
   function paintTranslationBlocks(holder,entry,number,displayScale){
@@ -1636,13 +1702,30 @@ async function render(url,title,root,token,citation=''){
     if(!entry)continue;
     const holder=continuous?slots[number-1]:singlePage;
     if(!holder||!holder.querySelector('canvas'))continue;
+    const presentation=scientificPagePresentation(entry);
+    if(presentation==='sheet-overlay'){
+     paintScientificPageSheet(holder,number,entry,scale);
+     if(number===visiblePageForTranslation())translationStatus.textContent=
+      'Pagina '+number+': overlay inglese integrale adattivo; PDF originale disponibile.';
+     continue;
+    }
     if(entry.tableRows||(entry.scientific&&!entry.verifiedOverlay&&!entry.layoutGenerated)){
      pageTranslationPanel(holder,number,entry);
      continue;
     }
-    // Complex layouts remain inside their PDF. Exact block translations are
-    // scrollable if text expansion does not fit the original rectangle.
+    // Certified native glyph overlays remain preferred. At runtime, if the
+    // English does not fit, fail over to the saved integral page sheet instead
+    // of silently retaining mixed-language content in the PDF.
     const {fitted,unfitted}=paintTranslationBlocks(holder,entry,number,scale);
+    if(entry.ocrOverlay&&unfitted&&entry.pdfVerified&&entry.readingComplete){
+     holder.querySelectorAll('.ires-pdf-translation-overlay,.ires-pdf-translation-mask').forEach(node=>node.remove());
+     const sheetEntry={...entry,ocrOverlay:false,verifiedOverlay:false};
+     if(paintScientificPageSheet(holder,number,sheetEntry,scale)){
+      if(number===visiblePageForTranslation())translationStatus.textContent=
+       'Pagina '+number+': overlay adattivo (testo OCR non adattabile); originale conservato.';
+      continue;
+     }
+    }
     if(entry.ocrOverlay&&number===visiblePageForTranslation()){
      translationStatus.textContent='Overlay OCR pagina '+number+': '+fitted+'/'+entry.blocks.length+
       ' blocchi inglesi'+(entry.partial?' · layout parziale ('+entry.blocks.length+' di '+entry.sourceBlocks+' blocchi)':'')+
@@ -1722,7 +1805,9 @@ async function render(url,title,root,token,citation=''){
         translatedText=saved.translation;
         translationSource.textContent=saved.original;
         translationResult.textContent=saved.translation;
-        translationStatus.textContent=saved.ocrOverlay?
+        translationStatus.textContent=scientificPagePresentation(saved)==='sheet-overlay'?
+         'Pagina '+number+': overlay inglese di lettura adattivo sul PDF':
+         saved.ocrOverlay?
          'Pagina '+number+': overlay OCR '+(saved.partial?'parziale approvato':'approvato')+' · testo inglese nel PDF':
          (saved.verifiedOverlay||saved.layoutGenerated?
           'Pagina '+number+': testo tradotto nei blocchi del PDF':
