@@ -870,3 +870,17 @@
  .ires-pdf-controls .ires-pdf-tool-group button,
  .ires-pdf-document-progress-fill{transition:none!important}
 }
+
+
+/* Screenshot QA refinements: strong contrast for close in all WordPress themes. */
+.ires-pdf-overlay .ires-pdf-toolbar .ires-pdf-close,
+.ires-pdf-dedicated-root .ires-pdf-toolbar .ires-pdf-close{
+ background:#eef4f7!important;color:#244a60!important;border:1px solid #d5e5ed!important;
+}
+.ires-pdf-overlay .ires-pdf-toolbar .ires-pdf-close:hover,
+.ires-pdf-dedicated-root .ires-pdf-toolbar .ires-pdf-close:hover{
+ background:#dfeef2!important;color:#123e57!important;
+}
+.ires-pdf-mobile-dock .ires-pdf-dock-bookmark[aria-pressed=true]{
+ color:#0e655e;background:#e6f4f0;border-color:#c3dfd8;
+}
