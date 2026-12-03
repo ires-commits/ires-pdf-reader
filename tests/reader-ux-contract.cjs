@@ -31,8 +31,9 @@ const dockBookmark={
  attrs:{},children:[{textContent:'☆'}],querySelector(s){return s==='.ires-pdf-dock-icon'?this.children[0]:null;},
  setAttribute(k,v){this.attrs[k]=v;}
 };
+const bookmarkCounters={saved:0,shown:0};
 const bookmarkState={bookmarks:[],page:5,uiLang:'it',dockBookmark,
- persistBookmarks(){this.saved=(this.saved||0)+1;},showBookmarks(){this.shown=(this.shown||0)+1;}};
+ persistBookmarks(){bookmarkCounters.saved++;},showBookmarks(){bookmarkCounters.shown++;}};
 vm.runInNewContext(bookmarkCode+';toggleQuickBookmark();syncBookmarkDock()',bookmarkState);
 assert.equal(bookmarkState.bookmarks.length,1,'One tap saves without prompting');
 assert.equal(dockBookmark.children[0].textContent,'★');
