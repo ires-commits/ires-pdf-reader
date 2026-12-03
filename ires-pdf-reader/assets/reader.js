@@ -368,7 +368,7 @@ async function render(url,title,root,token,citation=''){
  dockMore.onclick=()=>setToolsOpen(!extraTools.classList.contains('is-open'));
  dockPage.onclick=()=>sidebarToggle.click();
  dockEnglish.onclick=toggleEnglish;dockSearch.onclick=focusReaderSearch;
- dockBookmark.onclick=()=>bookmark.click();
+ dockBookmark.onclick=()=>toggleQuickBookmark();
  quickEnglish.onclick=toggleEnglish;quickSearch.onclick=focusReaderSearch;
  setToolsOpen(false);
  toolbar.replaceChildren(viewGroup,navGroup,zoomGroup,quickGroup,toolsToggle);
@@ -728,7 +728,7 @@ async function render(url,title,root,token,citation=''){
      else if(slot.querySelector('canvas')){slot.querySelector('canvas').remove();const text=slot.querySelector('.ires-pdf-text-layer');if(text)text.remove();}
     }
     if(nearest!==page&&translationMode)readingAutoOptOut=false;
-    page=nearest;current.value=String(page);updateAvailabilityCurrent();bookmark.textContent=bookmarks.some(x=>x.page===page)?'★ Segnalibro':'☆ Segnalibro';
+    page=nearest;current.value=String(page);updateAvailabilityCurrent();bookmark.textContent=bookmarks.some(x=>x.page===page)?'★ Segnalibro':'☆ Segnalibro';syncBookmarkDock();
     try{localStorage.setItem(storageKey,String(page));}catch(_error){}
     for(const i of wanted){
      if(token!==session||epoch!==modeEpoch||!continuous)break;
@@ -818,7 +818,7 @@ async function render(url,title,root,token,citation=''){
    const context=canvas.getContext('2d');
    renderTask=p.render({canvasContext:context,viewport:vp});await renderTask.promise;
    if(id===renderId&&token===session){singlePage.style.width=canvas.style.width;singlePage.style.height=canvas.style.height;addTextLayer(p,singlePage,p.getViewport({scale}),modeEpoch).catch(error=>console.warn('IRES PDF Reader text layer',error));}
-   if(id===renderId){bookmark.textContent=bookmarks.some(x=>x.page===number)?'★ Segnalibro':'☆ Segnalibro';try{localStorage.setItem(storageKey,String(number));}catch(_error){} thumbList.querySelectorAll('.ires-pdf-thumb').forEach((b,i)=>{b.classList.toggle('is-current',i+1===number);});}
+   if(id===renderId){bookmark.textContent=bookmarks.some(x=>x.page===number)?'★ Segnalibro':'☆ Segnalibro';syncBookmarkDock();try{localStorage.setItem(storageKey,String(number));}catch(_error){} thumbList.querySelectorAll('.ires-pdf-thumb').forEach((b,i)=>{b.classList.toggle('is-current',i+1===number);});}
    renderTask=null;
   }
   function schedule(){queue=queue.catch(()=>{}).then(()=>{if(token===session)return paint();}).catch(fail);}
@@ -832,6 +832,21 @@ async function render(url,title,root,token,citation=''){
   let bookmarks=[];
   try{const saved=JSON.parse(localStorage.getItem(bookmarkKey)||'[]');if(Array.isArray(saved))bookmarks=saved.filter(x=>Number.isInteger(x.page)&&x.page>=1&&x.page<=doc.numPages&&typeof x.label==='string').slice(0,100);}catch(_error){}
   function persistBookmarks(){try{localStorage.setItem(bookmarkKey,JSON.stringify(bookmarks));}catch(_error){window.alert('Non è possibile salvare i segnalibri in questo browser.');}}
+  function syncBookmarkDock(){
+   const saved=bookmarks.some(x=>x.page===page);
+   const glyph=dockBookmark.querySelector('.ires-pdf-dock-icon');
+   if(glyph)glyph.textContent=saved?'★':'☆';
+   dockBookmark.setAttribute('aria-pressed',String(saved));
+   dockBookmark.setAttribute('aria-label',saved?
+    (uiLang==='it'?'Rimuovi segnalibro':'Remove bookmark'):
+    (uiLang==='it'?'Salva questa pagina':'Save this page'));
+  }
+  function toggleQuickBookmark(){
+   const old=bookmarks.find(x=>x.page===page);
+   if(old)bookmarks=bookmarks.filter(x=>x!==old);
+   else bookmarks.push({page,label:(uiLang==='it'?'Pagina ':'Page ')+page});
+   persistBookmarks();showBookmarks();
+  }
   function showBookmarks(){
    bookmarksList.replaceChildren();
    if(!bookmarks.length)bookmarksList.append(el('p','ires-pdf-empty','Nessun segnalibro salvato in questo browser.'));
@@ -844,6 +859,7 @@ async function render(url,title,root,token,citation=''){
     row.append(jump,remove);bookmarksList.append(row);
    });
    bookmark.textContent=bookmarks.some(x=>x.page===page)?'★ Segnalibro':'☆ Segnalibro';
+   syncBookmarkDock();
   }
   bookmark.onclick=()=>{
    const existing=bookmarks.find(x=>x.page===page);
@@ -855,7 +871,7 @@ async function render(url,title,root,token,citation=''){
     bookmarks.push({page,label:label.trim().slice(0,100)});
    }
    persistBookmarks();showBookmarks();
-   sidebar.hidden=false;sidebarToggle.setAttribute('aria-expanded','true');bookmarksTab.click();
+   setSidebar(true);bookmarksTab.click();
   };
   showBookmarks();
   async function copyValue(value,button){
@@ -1254,7 +1270,7 @@ async function render(url,title,root,token,citation=''){
    const n=Math.max(1,Math.min(doc.numPages,number));
    if(page!==n){cachedSelection='';cachedPosition=null;}
    page=n;translationActivePage=n;current.value=String(n);updateAvailabilityCurrent();
-   bookmark.textContent=bookmarks.some(x=>x.page===n)?'★ Segnalibro':'☆ Segnalibro';
+   bookmark.textContent=bookmarks.some(x=>x.page===n)?'★ Segnalibro':'☆ Segnalibro';syncBookmarkDock();
    try{localStorage.setItem(storageKey,String(n));}catch(_){}
   }
   function markReadingPassage(article,number){
