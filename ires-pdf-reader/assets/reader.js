@@ -317,14 +317,61 @@ async function render(url,title,root,token,citation=''){
  searchGroup.append(search,find,prevMatch,nextMatch,searchInfo);
  const readingToggle=el('button','ires-pdf-reading-toggle','Lettura tradotta');readingToggle.type='button';readingToggle.hidden=true;
  actionsGroup.append(bookmark,annotate,passage,cite,share,translate,readingToggle,speech,speechPause,speechStop,speechRate);
- const toolsToggle=el('button','ires-pdf-tools-toggle','Strumenti');toolsToggle.type='button';toolsToggle.setAttribute('aria-expanded','false');toolsToggle.setAttribute('aria-controls','ires-pdf-extra-tools');
+ const toolsToggle=el('button','ires-pdf-tools-toggle','Strumenti');toolsToggle.type='button';
+ toolsToggle.setAttribute('aria-expanded','false');toolsToggle.setAttribute('aria-controls','ires-pdf-extra-tools');
  const extraTools=el('div','ires-pdf-extra-tools');extraTools.id='ires-pdf-extra-tools';extraTools.append(searchGroup,actionsGroup);
- toolsToggle.onclick=()=>{
-  const expanded=toolsToggle.getAttribute('aria-expanded')!=='true';
+ const quickGroup=el('div','ires-pdf-tool-group ires-pdf-quick-group');
+ const quickEnglish=el('button','ires-pdf-quick-english','EN · English');quickEnglish.type='button';
+ quickEnglish.setAttribute('aria-label',uiLang==='it'?'Attiva o disattiva la traduzione inglese':'Toggle English translation');
+ quickEnglish.setAttribute('aria-pressed','false');
+ const quickSearch=el('button','ires-pdf-quick-search',uiLang==='it'?'Cerca':'Search');quickSearch.type='button';
+ quickSearch.setAttribute('aria-label',uiLang==='it'?'Cerca nel documento':'Search document');
+ const quickCounter=el('span','ires-pdf-quick-counter');quickCounter.hidden=true;
+ quickGroup.append(quickEnglish,quickSearch,quickCounter);
+ const mobileDock=el('nav','ires-pdf-mobile-dock');
+ mobileDock.setAttribute('aria-label',uiLang==='it'?'Azioni rapide del lettore':'Reader quick actions');
+ const dockPage=el('button','ires-pdf-dock-page');dockPage.type='button';
+ const dockEnglish=el('button','ires-pdf-dock-english');dockEnglish.type='button';
+ const dockSearch=el('button','ires-pdf-dock-search');dockSearch.type='button';
+ const dockBookmark=el('button','ires-pdf-dock-bookmark');dockBookmark.type='button';
+ const dockMore=el('button','ires-pdf-dock-more');dockMore.type='button';
+ const dockButtons=[
+  [dockPage,'☰',uiLang==='it'?'Pagine':'Pages'],
+  [dockEnglish,'EN',uiLang==='it'?'Inglese':'English'],
+  [dockSearch,'⌕',uiLang==='it'?'Cerca':'Search'],
+  [dockBookmark,'☆',uiLang==='it'?'Salva':'Save'],
+  [dockMore,'⋯',uiLang==='it'?'Altro':'More']
+ ];
+ for(const [button,glyph,label] of dockButtons){
+  button.append(el('span','ires-pdf-dock-icon',glyph),el('span','ires-pdf-dock-label',label));
+  button.setAttribute('aria-label',label);
+  mobileDock.append(button);
+ }
+ dockEnglish.setAttribute('aria-pressed','false');dockMore.setAttribute('aria-expanded','false');
+ const progressTrack=el('div','ires-pdf-document-progress');
+ const progressFill=el('span','ires-pdf-document-progress-fill');progressTrack.append(progressFill);
+ progressTrack.setAttribute('role','progressbar');progressTrack.setAttribute('aria-label',uiLang==='it'?'Avanzamento nel documento':'Document reading progress');
+ progressTrack.setAttribute('aria-valuemin','0');progressTrack.setAttribute('aria-valuemax','100');
+ function setToolsOpen(open){
+  const expanded=Boolean(open);
   toolsToggle.setAttribute('aria-expanded',String(expanded));
+  dockMore.setAttribute('aria-expanded',String(expanded));
   extraTools.classList.toggle('is-open',expanded);
- };
- toolbar.replaceChildren(viewGroup,navGroup,zoomGroup,toolsToggle);
+  extraTools.setAttribute('aria-hidden',String(!expanded));
+ }
+ function toggleEnglish(){
+  if(language.value!=='en'){language.value='en';if(typeof language.onchange==='function')language.onchange();}
+  translate.click();
+ }
+ function focusReaderSearch(){setToolsOpen(true);search.focus({preventScroll:true});search.select();}
+ toolsToggle.onclick=()=>setToolsOpen(!extraTools.classList.contains('is-open'));
+ dockMore.onclick=()=>setToolsOpen(!extraTools.classList.contains('is-open'));
+ dockPage.onclick=()=>sidebarToggle.click();
+ dockEnglish.onclick=toggleEnglish;dockSearch.onclick=focusReaderSearch;
+ dockBookmark.onclick=()=>bookmark.click();
+ quickEnglish.onclick=toggleEnglish;quickSearch.onclick=focusReaderSearch;
+ setToolsOpen(false);
+ toolbar.replaceChildren(viewGroup,navGroup,zoomGroup,quickGroup,toolsToggle);
  toolbar.setAttribute('role','toolbar');toolbar.setAttribute('aria-label','Strumenti lettore PDF');
  sidebarToggle.textContent='☰';sidebarToggle.title='Pannello pagine';sidebarToggle.setAttribute('aria-label','Apri o chiudi il pannello laterale');
  fullscreen.textContent='⛶';fullscreen.title='Schermo intero';fullscreen.setAttribute('aria-label','Schermo intero');
@@ -374,8 +421,8 @@ async function render(url,title,root,token,citation=''){
  const readingView=el('section','ires-pdf-reading-view');readingView.hidden=true;
  workspace.append(sidebarBackdrop,sidebar,viewport,readingView);
  const controlsShell=el('div','ires-pdf-controls-shell');
- controlsShell.append(toolbar,extraTools);
- content.append(translationOffer,controlsShell,workspace);
+ controlsShell.append(toolbar,extraTools,progressTrack);
+ content.append(translationOffer,controlsShell,workspace,mobileDock);
  const localizedControls=[
   [toolsToggle,7],[fit,9],[find,8],[thumbsTab,13],[outlineTab,14],
   [resultsTab,15],[bookmarksTab,16],[notesTab,17],[translationTab,12],
@@ -392,7 +439,18 @@ async function render(url,title,root,token,citation=''){
   sidebar.hidden=!open;sidebarBackdrop.hidden=!open||!isNarrow();
   workspace.classList.toggle('ires-pdf-sidebar-open',open);
   sidebarToggle.setAttribute('aria-expanded',String(open));
+  dockPage.setAttribute('aria-expanded',String(open));
+  if(open)setToolsOpen(false);
  }
+ root.addEventListener('keydown',event=>{
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='f'){
+   event.preventDefault();event.stopPropagation();focusReaderSearch();
+  }else if(event.key==='Escape'&&(extraTools.classList.contains('is-open')||!sidebar.hidden)){
+   event.preventDefault();event.stopPropagation();
+   if(extraTools.classList.contains('is-open')){setToolsOpen(false);toolsToggle.focus();}
+   else {setSidebar(false);sidebarToggle.focus();}
+  }
+ });
  sidebarBackdrop.onclick=()=>setSidebar(false);
  window.addEventListener('resize',()=>{sidebarBackdrop.hidden=sidebar.hidden||!isNarrow();},{passive:true});
  sidebarToggle.onclick=()=>{setSidebar(sidebar.hidden);if(!sidebar.hidden&&typeof loadThumbnails==='function'&&thumbCount===0)loadThumbnails();};
@@ -455,6 +513,10 @@ async function render(url,title,root,token,citation=''){
     (mode?' — '+(mode==='overlay'?availabilityI18n.active:availabilityI18n.pages):''));
   }
   function updateAvailabilityCurrent(){
+   const progress=Math.max(0,Math.min(100,Math.round(page*100/doc.numPages)));
+   progressFill.style.width=progress+'%';
+   progressTrack.setAttribute('aria-valuenow',String(progress));
+   progressTrack.setAttribute('aria-valuetext',(uiLang==='it'?'Pagina ':'Page ')+page+' / '+doc.numPages);
    const mode=availabilityMode(page);
    availabilityCurrent.hidden=!mode;
    if(mode){
@@ -493,6 +555,9 @@ async function render(url,title,root,token,citation=''){
     }
     availabilitySummary.textContent=availabilityI18n.pages+': '+availability.translated.size+'/'+doc.numPages+
      ' · '+availabilityI18n.active+': '+availability.overlays.size;
+    quickCounter.hidden=false;
+    quickCounter.textContent='EN '+availability.translated.size+'/'+doc.numPages;
+    quickCounter.title=uiLang==='it'?'Pagine con inglese salvato':'Pages with saved English';
     availabilityNext.disabled=!availability.overlays.size;
     paintAvailabilityMarks();
    }catch(error){
@@ -1499,6 +1564,7 @@ async function render(url,title,root,token,citation=''){
   }
   function setReadingMode(enabled,automatic=false){
    const previouslyReading=readingMode;
+   setToolsOpen(false);
    const reusedStack=!!(readingStack&&readingStack.isConnected);
    readingMode=Boolean(enabled&&translationMode);
    readingAutomatic=readingMode&&automatic===true;
@@ -1948,6 +2014,9 @@ async function render(url,title,root,token,citation=''){
   }
   function setTranslationMode(enabled){
    translationMode=enabled;translationGeneration++;
+   quickEnglish.setAttribute('aria-pressed',String(enabled&&language.value==='en'));
+   dockEnglish.setAttribute('aria-pressed',String(enabled&&language.value==='en'));
+   dockEnglish.classList.toggle('is-active',enabled&&language.value==='en');
    readingToggle.hidden=!enabled;
    readingAutoOptOut=false;
    readingToggle.textContent=readingI18n.reading;
@@ -1970,6 +2039,8 @@ async function render(url,title,root,token,citation=''){
   translateAgain.onclick=()=>{translationCache.delete(language.value+':'+visiblePageForTranslation());translationFailures.delete(language.value+':'+visiblePageForTranslation());if(!translationMode)setTranslationMode(true);else queueVisibleTranslation();};
   overlayToggle.onclick=()=>setTranslationMode(!translationMode);
   language.onchange=()=>{
+   quickEnglish.setAttribute('aria-pressed',String(translationMode&&language.value==='en'));
+   dockEnglish.setAttribute('aria-pressed',String(translationMode&&language.value==='en'));
    if(readingMode)setReadingMode(false);
    readingAutoOptOut=false;
    translationGeneration++;translationPending.clear();clearOverlays();
