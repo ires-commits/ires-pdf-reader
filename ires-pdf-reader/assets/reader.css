@@ -609,3 +609,264 @@
  .ires-pdf-page-sheet-toggle{padding:4px 7px;font-size:11px}
  .ires-pdf-page-sheet-text{padding:10px;font-size:12px;line-height:1.5}
 }
+
+
+/* 2.14.21 — IRES Reader UX refresh. Chrome only: OCR/PDF geometry untouched.
+   Clear desktop hierarchy, a five-action mobile dock and accessible overlays. */
+.ires-pdf-overlay,.ires-pdf-dedicated-root{
+ --ires-surface:#fff;--ires-muted:#587083;--ires-main:#163d59;
+ --ires-accent:#147991;--ires-accent-soft:#e7f4f6;
+ --ires-stroke:#dae5ec;--ires-sheet:#f2f6f9;
+ font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+ color:#1b3448;
+}
+.ires-pdf-overlay{background:#ebf1f5}
+.ires-pdf-toolbar{
+ position:relative;min-height:64px;box-sizing:border-box;
+ display:flex;align-items:center;gap:14px;padding:11px 22px;
+ background:#fff;border-bottom:1px solid #e2eaf0;box-shadow:none;
+}
+.ires-pdf-toolbar:before{
+ content:"IRES";flex:none;display:inline-flex;align-items:center;
+ color:#fff;background:linear-gradient(125deg,#135675,#11869a);
+ padding:8px 10px;border-radius:9px;letter-spacing:.07em;
+ font:750 11px/1 system-ui,sans-serif;
+}
+.ires-pdf-toolbar strong{
+ display:block;min-width:0;flex:1;font-size:15px;line-height:1.45;
+ font-weight:690;color:#17364b;letter-spacing:-.012em;
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.ires-pdf-toolbar a{
+ flex:none;text-decoration:none!important;color:#215d7a!important;
+ background:#edf5f8;border:1px solid #d5e7ee;
+ padding:9px 13px;border-radius:10px;font-size:12px;font-weight:650;
+}
+.ires-pdf-close{
+ flex:none;background:#f3f6f9;color:#3a5368;border:1px solid #e1e9ee;
+ border-radius:10px;padding:9px 13px;font-size:12px;font-weight:700;
+ min-height:38px;cursor:pointer;
+}
+.ires-pdf-toolbar a:hover,.ires-pdf-close:hover{background:#e2eef4;color:#115577}
+.ires-pdf-toolbar a:focus-visible,.ires-pdf-close:focus-visible{
+ outline:3px solid #158ab0;outline-offset:2px;
+}
+.ires-pdf-viewer{min-height:0;background:#f1f5f8}
+.ires-pdf-controls-shell{z-index:45;background:#fff;box-shadow:0 6px 24px #2042530c}
+.ires-pdf-controls-shell>.ires-pdf-controls{
+ display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;
+ min-height:60px;box-sizing:border-box;gap:12px;padding:9px 20px;
+ border:0;background:#fff;overflow:visible;width:100%;
+}
+.ires-pdf-controls .ires-pdf-tool-group{display:inline-flex;align-items:center;gap:5px;flex-shrink:0;min-height:40px}
+.ires-pdf-controls .ires-pdf-tool-group+.ires-pdf-tool-group{padding-left:12px;border-left:1px solid #e0e8ed}
+.ires-pdf-controls .ires-pdf-tool-group button,
+.ires-pdf-controls-shell .ires-pdf-tools-toggle{
+ display:inline-flex;align-items:center;justify-content:center;
+ min-height:39px;min-width:39px;padding:8px 11px;
+ border:1px solid transparent;border-radius:10px;
+ background:transparent;color:#274961;
+ font:650 13px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;
+ transition:background .16s ease,color .16s ease,border-color .16s ease;
+ touch-action:manipulation;cursor:pointer;
+}
+.ires-pdf-controls .ires-pdf-tool-group button:hover,
+.ires-pdf-controls-shell .ires-pdf-tools-toggle:hover{background:#edf5f8;border-color:#dbeaf0}
+.ires-pdf-controls .ires-pdf-tool-group button:focus-visible,
+.ires-pdf-controls-shell .ires-pdf-tools-toggle:focus-visible,
+.ires-pdf-mobile-dock button:focus-visible,
+.ires-pdf-sidebar button:focus-visible{
+ outline:3px solid #1b87ad!important;outline-offset:2px;
+}
+.ires-pdf-controls .ires-pdf-nav-group input{
+ width:54px;min-height:39px;box-sizing:border-box;padding:7px 4px;
+ border:1px solid #d5e1e8;border-radius:10px;
+ color:#163d59;background:#f9fbfc;font-weight:750;font-size:14px;
+ font-variant-numeric:tabular-nums;
+}
+.ires-pdf-nav-group>span,.ires-pdf-zoom-group>span{font-size:12px;color:#577188}
+.ires-pdf-quick-group{margin-left:auto}
+.ires-pdf-controls .ires-pdf-quick-english{
+ background:#e9f4f5!important;color:#14596a!important;
+ border:1px solid #cce4e8!important;letter-spacing:.012em;
+}
+.ires-pdf-controls .ires-pdf-quick-english[aria-pressed=true],
+.ires-pdf-mobile-dock .ires-pdf-dock-english[aria-pressed=true]{
+ color:#fff!important;background:#12677e!important;border-color:#12677e!important;
+}
+.ires-pdf-controls .ires-pdf-quick-search:before{
+ content:"⌕";font-size:20px;line-height:0;margin-right:5px;
+}
+.ires-pdf-quick-counter{
+ display:inline-flex;white-space:nowrap;font-size:11px;font-weight:700;
+ color:#3e7786;padding:6px 9px;border-radius:99px;background:#eff7f7;
+}
+.ires-pdf-quick-counter[hidden]{display:none!important}
+.ires-pdf-controls-shell .ires-pdf-tools-toggle{
+ display:inline-flex!important;flex:none;gap:6px;
+ border:1px solid #dce5eb;background:#f8fafb;font-weight:700;
+}
+.ires-pdf-controls-shell .ires-pdf-tools-toggle:after{content:"⋯";font-size:18px;line-height:12px}
+.ires-pdf-controls-shell .ires-pdf-tools-toggle[aria-expanded=true]{background:#e7f4f6;border-color:#bbdce5;color:#145f78}
+.ires-pdf-controls-shell>.ires-pdf-extra-tools{
+ display:none!important;
+ position:absolute;z-index:50;top:calc(100% - 3px);right:16px;left:auto;
+ width:min(660px,calc(100% - 32px));max-height:min(70vh,530px);
+ overflow-y:auto;box-sizing:border-box;padding:16px;
+ background:#fff;border:1px solid #d8e6ed;border-radius:0 0 17px 17px;
+ box-shadow:0 24px 55px rgba(14,48,69,.19);gap:14px;
+}
+.ires-pdf-controls-shell>.ires-pdf-extra-tools.is-open{
+ display:flex!important;flex-direction:column;align-items:stretch;
+}
+.ires-pdf-extra-tools .ires-pdf-search-group{
+ display:flex!important;align-items:center;flex-wrap:wrap;
+ width:100%;max-width:none;min-width:0;gap:9px;
+ margin:0;padding:0 0 12px;border:0;border-bottom:1px solid #e4ecf1;
+}
+.ires-pdf-extra-tools .ires-pdf-search{
+ flex:1 1 180px;min-width:0;max-width:none!important;
+ border:1px solid #d4e4eb;border-radius:10px;
+ padding:10px 12px;background:#f8fbfc;font-size:14px;
+}
+.ires-pdf-extra-tools .ires-pdf-actions-group{
+ display:flex!important;flex:1 1 auto;min-width:0;
+ flex-wrap:wrap;justify-content:flex-start;gap:8px;padding:0;
+}
+.ires-pdf-extra-tools .ires-pdf-tool-group button{
+ min-height:39px;padding:8px 12px;border:1px solid #dfe9ee;
+ background:#f9fbfc;color:#23455b;border-radius:10px;
+ font-size:12px;font-weight:600;cursor:pointer;
+}
+.ires-pdf-extra-tools button[aria-pressed=true]{background:#e4f3f6;border-color:#bddfe6}
+.ires-pdf-document-progress{width:100%;height:3px;background:#e8f0f3;overflow:hidden}
+.ires-pdf-document-progress-fill{
+ display:block;width:0;height:100%;
+ background:linear-gradient(90deg,#186989,#20a8a0);
+ transition:width .18s ease-out;
+}
+.ires-pdf-workspace{background:#f0f4f7}
+.ires-pdf-pages{background:#edf2f6;padding:24px 26px}
+.ires-pdf-continuous{gap:20px;padding-bottom:50px}
+.ires-pdf-page-slot{box-shadow:0 7px 28px rgba(32,56,74,.11)}
+.ires-pdf-sidebar{
+ flex:0 0 302px;width:302px;max-width:45vw;
+ border-right:1px solid #d9e6ed;background:#fff;
+ box-shadow:8px 0 18px rgba(15,48,69,.025);
+}
+.ires-pdf-side-tabs{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ position:sticky;top:0;z-index:2;
+ background:#fff;border-bottom:1px solid #e3ebf0;
+ box-shadow:none;gap:3px;padding:9px 8px;
+}
+.ires-pdf-side-tabs button{
+ min-width:0;padding:10px 6px;background:transparent;
+ border:0;border-radius:9px;font-size:11px;font-weight:650;
+ color:#526a7c;
+}
+.ires-pdf-side-tabs button:hover,.ires-pdf-side-tabs button:focus-visible{background:#e9f4f7;color:#14657d}
+.ires-pdf-thumb-list{padding:14px;gap:12px}
+.ires-pdf-thumb{
+ border:1px solid #e0e9ef;border-radius:12px;padding:12px;
+ background:#f9fbfc;box-shadow:0 4px 12px #16394d09;
+}
+.ires-pdf-thumb.is-current{outline:2px solid #187b97;border-color:#187b97;background:#edf6f8}
+.ires-pdf-mobile-dock{display:none}
+.ires-pdf-page-sheet-overlay{background:#fff!important}
+.ires-pdf-page-sheet-toolbar{background:#eff7f8;border-bottom-color:#d9e9ee}
+.ires-pdf-page-sheet-text{color:#1d3444}
+@media(min-width:721px) and (max-width:1100px){
+ .ires-pdf-controls-shell>.ires-pdf-controls{gap:6px;padding:8px 12px}
+ .ires-pdf-controls .ires-pdf-tool-group+.ires-pdf-tool-group{padding-left:6px}
+ .ires-pdf-controls .ires-pdf-quick-counter{display:none}
+ .ires-pdf-sidebar{width:250px;flex-basis:250px}
+ .ires-pdf-controls .ires-pdf-zoom-group{gap:1px}
+}
+@media(max-width:720px){
+ .ires-pdf-overlay{height:100dvh;max-height:100dvh}
+ .ires-pdf-toolbar{
+  min-height:54px;padding:8px 12px;gap:9px;
+  padding-top:max(8px,env(safe-area-inset-top,0px));
+ }
+ .ires-pdf-toolbar:before{font-size:10px;padding:7px;border-radius:8px}
+ .ires-pdf-toolbar strong{font-size:13px;font-weight:700;line-height:1.3}
+ .ires-pdf-toolbar a{padding:7px 8px;font-size:11px}
+ .ires-pdf-close{padding:7px 9px;min-height:34px;font-size:12px}
+ .ires-pdf-controls-shell{position:relative;z-index:40}
+ .ires-pdf-controls-shell>.ires-pdf-controls{
+  display:flex;align-items:center;flex-wrap:nowrap;
+  min-height:46px;padding:4px 9px;gap:4px;
+  overflow-x:hidden!important;overflow-y:hidden!important;
+ }
+ .ires-pdf-controls .ires-pdf-view-group{display:none!important}
+ .ires-pdf-controls .ires-pdf-nav-group{
+  display:flex!important;flex:1;justify-content:center;min-width:0;gap:8px;
+  padding:0!important;border:0!important;
+ }
+ .ires-pdf-controls .ires-pdf-nav-group button{
+  display:inline-flex;min-width:42px;min-height:39px;font-size:20px;
+ }
+ .ires-pdf-controls .ires-pdf-nav-group input{
+  min-width:48px;width:48px;min-height:36px;font-size:13px;
+ }
+ .ires-pdf-controls .ires-pdf-nav-group>span{font-size:12px}
+ .ires-pdf-controls .ires-pdf-zoom-group,
+ .ires-pdf-controls .ires-pdf-quick-group,
+ .ires-pdf-controls-shell .ires-pdf-tools-toggle{display:none!important}
+ .ires-pdf-controls-shell>.ires-pdf-extra-tools.is-open{
+  display:flex!important;position:fixed!important;
+  top:auto!important;left:8px!important;right:8px!important;
+  bottom:calc(74px + env(safe-area-inset-bottom,0px))!important;
+  width:auto!important;max-height:min(66dvh,520px);
+  border:1px solid #d8e5eb;border-radius:18px;padding:15px;
+  box-shadow:0 20px 55px rgba(12,39,58,.28);
+  overflow:auto;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+ }
+ .ires-pdf-extra-tools .ires-pdf-actions-group{gap:7px}
+ .ires-pdf-extra-tools .ires-pdf-tool-group button{min-height:40px}
+ .ires-pdf-workspace{min-height:0;flex:1}
+ .ires-pdf-pages{padding:8px 4px 16px}
+ .ires-pdf-continuous{gap:12px;padding-bottom:28px}
+ .ires-pdf-workspace>.ires-pdf-sidebar{
+  width:min(88vw,350px)!important;
+  max-width:min(88vw,350px)!important;
+  border-radius:0 15px 15px 0;
+  box-shadow:8px 0 32px rgba(12,40,58,.25);
+ }
+ .ires-pdf-mobile-dock{
+  flex:0 0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+  align-items:stretch;gap:2px;box-sizing:border-box;
+  min-height:65px;width:100%;
+  padding:5px 8px calc(5px + env(safe-area-inset-bottom,0px));
+  border-top:1px solid #dbe8ed;background:rgba(255,255,255,.98);
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+  z-index:55;box-shadow:0 -4px 22px rgba(30,60,78,.07);
+ }
+ .ires-pdf-mobile-dock button{
+  min-width:0;min-height:52px;padding:4px 2px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:1px;border:1px solid transparent;border-radius:12px;
+  background:transparent;color:#466377;font:650 10px/1.25 system-ui,sans-serif;
+  cursor:pointer;touch-action:manipulation;
+ }
+ .ires-pdf-mobile-dock button[aria-pressed=true],
+ .ires-pdf-mobile-dock button[aria-expanded=true]{
+  background:#e9f5f7;border-color:#d1e8ed;color:#125b76;
+ }
+ .ires-pdf-mobile-dock .ires-pdf-dock-icon{display:block;font:750 22px/1.15 system-ui,sans-serif}
+ .ires-pdf-mobile-dock .ires-pdf-dock-english .ires-pdf-dock-icon{font-size:16px;letter-spacing:.02em}
+ .ires-pdf-mobile-dock .ires-pdf-dock-label{white-space:nowrap}
+ .ires-pdf-reading-view{padding-bottom:10px}
+ .ires-pdf-page-sheet-text{padding:12px}
+ .ires-pdf-page-sheet-toolbar strong{font-size:11px}
+}
+@media(max-width:355px){
+ .ires-pdf-toolbar a{display:none}
+ .ires-pdf-mobile-dock .ires-pdf-dock-label{font-size:9px}
+}
+@media(prefers-reduced-motion:reduce){
+ .ires-pdf-controls .ires-pdf-tool-group button,
+ .ires-pdf-document-progress-fill{transition:none!important}
+}
