@@ -1,3 +1,10 @@
+## 2.14.22 — Rifiniture UX validate su desktop e mobile
+
+- Dopo i collaudi reali Chromium a 1440, 900, 390 e 320 px, migliorato il contrasto del pulsante di chiusura del lettore.
+- Il segnalibro nella barra mobile si aggiunge e rimuove immediatamente, senza popup, con icona piena e stato accessibile aggiornati durante lo scorrimento.
+- Il test visivo di dispositivo mobile ora simula anche il comportamento PDF.js di adattamento alla larghezza (solo nella fixture), per controllare che le pagine restino visibili oltre alla barra dei comandi.
+- Nuovi controlli automatici per salvare/rimuovere segnalibri, mantenendo inalterata l'esperienza sul desktop, le traduzioni e le maschere OCR.
+
 ## 2.14.21 — Nuova esperienza desktop e mobile
 
 - Interfaccia più essenziale e contemporanea: contrasto e tipografia IRES, barra principale con navigazione e zoom, azioni rapide **English** e **Cerca**, strumenti secondari in un pannello unico.
