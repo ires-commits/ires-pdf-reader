@@ -1,3 +1,12 @@
+## 2.14.21 — Nuova esperienza desktop e mobile
+
+- Interfaccia più essenziale e contemporanea: contrasto e tipografia IRES, barra principale con navigazione e zoom, azioni rapide **English** e **Cerca**, strumenti secondari in un pannello unico.
+- Barra mobile persistente con cinque accessi immediati: **Pagine**, **Inglese**, **Cerca**, **Salva** e **Altro**; il pannello si apre sopra il dock, rispettando le aree sicure di iPhone.
+- Indicatore discreto di avanzamento nel documento, stato del numero di pagine inglesi salvate e feedback visivo dei comandi selezionati.
+- Ricerca rapida da tastiera Ctrl/Cmd+F, Esc per chiudere prima strumenti o navigazione, controlli con target touch e aria-expanded/pressed.
+- Migliorate sidebar, miniature, focalizzazione tastiera, spaziatura desktop, mobile e schermi intermedi. Conservati scorrimento continuo, cambio pagina, OCR approvato e overlay integrale adattivo della 2.14.20.
+- Tutti i test di Reader, protezione OCR, sintassi JavaScript/PHP e nuovi controlli UX sono eseguiti dalla pipeline di validazione.
+
 ## 2.14.20 — Overlay inglese integrale adattivo
 
 - Introduce un secondo tipo di overlay direttamente sopra la pagina PDF: quando i rettangoli OCR non sono completi o non sono sicuri, visualizza il testo inglese già salvato in uno strato scorrevole dentro la pagina, senza obbligare a cambiare modalità.
