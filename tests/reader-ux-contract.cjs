@@ -25,8 +25,24 @@ vm.runInNewContext(slice('  function updateAvailabilityCurrent(){','  function p
 assert.equal(progressFill.style.width,'25%');
 assert.equal(progressTrack.attrs['aria-valuenow'],'25');
 assert.equal(progressTrack.attrs['aria-valuetext'],'Pagina 5 / 20');
+
+const bookmarkCode=slice('  function syncBookmarkDock(){','  function showBookmarks(){');
+const dockBookmark={
+ attrs:{},children:[{textContent:'☆'}],querySelector(s){return s==='.ires-pdf-dock-icon'?this.children[0]:null;},
+ setAttribute(k,v){this.attrs[k]=v;}
+};
+const bookmarkState={bookmarks:[],page:5,uiLang:'it',dockBookmark,
+ persistBookmarks(){this.saved=(this.saved||0)+1;},showBookmarks(){this.shown=(this.shown||0)+1;}};
+vm.runInNewContext(bookmarkCode+';toggleQuickBookmark();syncBookmarkDock()',bookmarkState);
+assert.equal(bookmarkState.bookmarks.length,1,'One tap saves without prompting');
+assert.equal(dockBookmark.children[0].textContent,'★');
+assert.equal(dockBookmark.attrs['aria-pressed'],'true');
+vm.runInNewContext(bookmarkCode+';toggleQuickBookmark();syncBookmarkDock()',bookmarkState);
+assert.equal(bookmarkState.bookmarks.length,0,'Second tap removes bookmark');
+assert.equal(dockBookmark.attrs['aria-pressed'],'false');
+
 for(const call of ['dockEnglish.onclick=toggleEnglish','dockSearch.onclick=focusReaderSearch',
- 'dockBookmark.onclick=()=>bookmark.click()','dockMore.onclick=()=>setToolsOpen',
+ 'dockBookmark.onclick=()=>toggleQuickBookmark()','dockMore.onclick=()=>setToolsOpen',
  'root.addEventListener(\'keydown\'','workspace,mobileDock)'])assert.ok(js.includes(call),call);
 for(const rule of ['.ires-pdf-mobile-dock{','grid-template-columns:repeat(5',
  'env(safe-area-inset-bottom','@media(prefers-reduced-motion:reduce)',
