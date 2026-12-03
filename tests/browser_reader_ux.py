@@ -18,7 +18,10 @@ dock='<nav class="ires-pdf-mobile-dock">'+''.join(f'<button><span class="ires-pd
 paragraph="Questo spazio rappresenta una pagina scientifica IRES e permette di verificare spaziatura, navigazione e strumenti responsive. "
 sheet='<section class="ires-pdf-page-slot" style="width:612px;height:792px;max-width:none"><div style="padding:70px 58px;font:18px/1.6 system-ui;color:#26435a"><div style="font-size:12px;color:#527b90">IRES PIEMONTE · RAPPORTO</div><h2 style="font-size:29px;line-height:1.2">Conoscenza per le politiche pubbliche</h2><p>'+paragraph*3+'</p><p>'+paragraph*2+'</p></div><div class="ires-pdf-page-number">Pagina 8 · EN · testo</div></section>'
 markup='<div class="ires-pdf-overlay"><div class="ires-pdf-toolbar"><strong>Rapporto sulla produzione scientifica del Piemonte · Demo Reader</strong><a>Scarica PDF</a>'+button("Chiudi","ires-pdf-close")+'</div><div class="ires-pdf-viewer"><div class="ires-pdf-controls-shell"><div class="ires-pdf-controls">'+top+pages+zoom+quick+button("Strumenti","ires-pdf-tools-toggle")+'</div><div class="ires-pdf-extra-tools" id="ires-pdf-extra-tools">'+search+actions+'</div><div class="ires-pdf-document-progress"><span class="ires-pdf-document-progress-fill" style="width:25%"></span></div></div><div class="ires-pdf-workspace"><aside class="ires-pdf-sidebar" hidden>'+tabs+'</aside><div class="ires-pdf-pages ires-pdf-touch-continuous"><div class="ires-pdf-continuous">'+sheet+'</div></div></div>'+dock+'</div></div>'
-html='<html><head><meta name="viewport" content="width=device-width,initial-scale=1"/><style>body{margin:0}</style><style>'+css+'</style></head><body>'+markup+'</body></html>'
+# The production Reader scales PDF.js pages to fit touch viewports in
+# setupContinuous(); reproduce that PDF-only scale in the static visual fixture.
+pdf_fit='<style>@media(max-width:720px){.ires-pdf-page-slot{zoom:.56!important}}@media(max-width:355px){.ires-pdf-page-slot{zoom:.48!important}}</style>'
+html='<html><head><meta name="viewport" content="width=device-width,initial-scale=1"/><style>body{margin:0}</style><style>'+css+'</style>'+pdf_fit+'</head><body>'+markup+'</body></html>'
 out=Path("reader-ux-qa");out.mkdir(exist_ok=True)
 results=[]
 with sync_playwright() as pw:
@@ -31,11 +34,14 @@ with sync_playwright() as pw:
    let dock=document.querySelector('.ires-pdf-mobile-dock'),controls=document.querySelector('.ires-pdf-controls');
    return {scrollWidth:document.documentElement.scrollWidth,dockDisplay:getComputedStyle(dock).display,
    controlsHeight:Math.round(controls.getBoundingClientRect().height),
-   dockHeight:Math.round(dock.getBoundingClientRect().height)};
+   dockHeight:Math.round(dock.getBoundingClientRect().height),
+   pageLeft:Math.round(document.querySelector(".ires-pdf-page-slot").getBoundingClientRect().left),
+   pageRight:Math.round(document.querySelector(".ires-pdf-page-slot").getBoundingClientRect().right)};
   }""")
   assert dimensions["scrollWidth"]<=w+2,(name,dimensions)
   assert (dimensions["dockDisplay"]!="none")== (w<=720),(name,dimensions)
   assert dimensions["controlsHeight"]>=40,(name,dimensions)
+  if w<=720:assert dimensions["pageLeft"]>=0 and dimensions["pageRight"]<=w+1,(name,dimensions)
   if w<=720:assert dimensions["dockHeight"]>=50,(name,dimensions)
   results.append({"view":name,"width":w,"height":h,**dimensions})
   if name=="mobile":
