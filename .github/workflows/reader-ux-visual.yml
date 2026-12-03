@@ -1,0 +1,35 @@
+name: Reader responsive visual QA
+on:
+  push:
+    branches: [main]
+    paths:
+      - tests/browser_reader_ux.py
+      - ires-pdf-reader/assets/reader.css
+      - ires-pdf-reader/assets/reader.js
+      - .github/workflows/reader-ux-visual.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Chromium for Reader UI
+        run: |
+          python -m pip install --quiet 'playwright>=1.50,<1.70'
+          python -m playwright install --with-deps chromium
+      - name: Check responsive layout and capture evidence
+        run: python tests/browser_reader_ux.py
+      - name: Upload Reader desktop/mobile screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ires-reader-responsive-ux
+          path: reader-ux-qa/
+          retention-days: 15
+          if-no-files-found: warn
