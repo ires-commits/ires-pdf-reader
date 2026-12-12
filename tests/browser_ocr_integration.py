@@ -17,7 +17,7 @@ def source_functions(source):
         i=source.index(start)
         return source[i:source.index(end,i)]
     return (
-        part("async function scientificApprovedOcr(doc,number){",
+        part("async function scientificApprovedOcr(",
              "async function scientificStoredPage("),
         part("function paintTranslationBlocks(","function visiblePageForTranslation(){")
     )
