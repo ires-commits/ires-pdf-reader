@@ -58,7 +58,7 @@ const el=(tag,cls,text)=>{
  return node;
 };
 const setReadingMode=()=>{};
-const scientificStoredPage=async(_doc,n)=>{
+const englishPrefetch={get:async n=>{
  window.__requests.push(n);
  await new Promise(resolve=>setTimeout(resolve,35));
  const paragraphs=['Heading page '+n,'Quote on page six. Longer scholarly discussion about housing, scholarships and higher education in Piedmont.'];
@@ -66,7 +66,7 @@ const scientificStoredPage=async(_doc,n)=>{
  return {scientific:true,readingComplete:true,scientificText:paragraphs.join('\n\n'),
   ocrOverlay:n===7||n===9,verifiedOverlay:n===7||n===9,partial:false,
   blocks:n===7||n===9?[{original:'Italiano',translation:'English approved text'}]:[]};
-};
+}};
 """
 suffix = """
 window.__start=()=>renderScientificReadingView();

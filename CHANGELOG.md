@@ -1,3 +1,8 @@
+## 2.14.23 — Caricamento progressivo dell’inglese
+
+- Quando si attiva l’inglese, il Reader carica la pagina visibile e prepara le successive in sottofondo. Prosegue sulle pagine per cui il manifesto conferma una versione inglese salvata.
+- La navigazione riusa le richieste in corso e le pagine già caricate. Il precaricamento si ferma tornando all’originale, cambiando lingua o chiudendo il Reader.
+
 ## 2.14.22 — Rifiniture UX validate su desktop e mobile
 
 - Dopo i collaudi reali Chromium a 1440, 900, 390 e 320 px, migliorato il contrasto del pulsante di chiusura del lettore.
