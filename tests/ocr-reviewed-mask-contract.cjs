@@ -8,7 +8,7 @@ const vm=require('node:vm');
 const assert=require('node:assert/strict');
 
 const source=fs.readFileSync('ires-pdf-reader/assets/reader.js','utf8');
-const from=source.indexOf(' async function scientificApprovedOcr(doc,number){');
+const from=source.indexOf(' async function scientificApprovedOcr(');
 const until=source.indexOf(' async function scientificStoredPage(',from);
 assert.ok(from>0 && until>from,'Reader OCR function must be available');
 const fn=source.slice(from,until);

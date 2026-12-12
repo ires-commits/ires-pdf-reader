@@ -2,9 +2,10 @@
 'use strict';
 let active=null,lastFocus=null,session=0;
 let stopSpeech=()=>{};
+let stopEnglishPrefetch=()=>{};
 const config=window.iresPdfReader||{};
 function el(tag,cls,text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;}
-function close(){stopSpeech();session++;if(!active)return;active.remove();active=null;document.body.style.overflow='';document.removeEventListener('keydown',keys);if(lastFocus&&lastFocus.focus)lastFocus.focus();}
+function close(){stopSpeech();stopEnglishPrefetch();session++;if(!active)return;active.remove();active=null;document.body.style.overflow='';document.removeEventListener('keydown',keys);if(lastFocus&&lastFocus.focus)lastFocus.focus();}
 function keys(e){if(e.key==='Escape'){close();return;}if(e.key==='Tab'&&active){const controls=[...active.querySelectorAll('a,button,input')].filter(x=>!x.disabled);if(!controls.length)return;const first=controls[0],last=controls[controls.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}}
 async function resolveScientificPublication(url,candidate){
  if(!config.scientificPublicationApi)return null;
@@ -63,6 +64,49 @@ function scientificPagePresentation(entry){
     typeof entry.scientificText==='string'&&entry.scientificText.trim())return 'optimized';
  return 'missing';
 }
+function createScientificPrefetch({load,cache,isActive,visible,pages,generation}){
+ const pending=new Map(),attempted=new Set();
+ let revision=0,background=null;
+ function get(number){
+  if(!isActive())return Promise.resolve(null);
+  const key='en:'+number;
+  if(cache.has(key))return Promise.resolve(cache.get(key));
+  if(pending.has(number))return pending.get(number).promise;
+  const controller=new AbortController(),start=generation();
+  const promise=Promise.resolve().then(()=>load(number,controller.signal)).then(entry=>{
+   if(controller.signal.aborted||!isActive()||generation()!==start)return null;
+   if(entry)cache.set(key,entry);
+   return entry;
+  }).catch(()=>null).finally(()=>{
+   if(pending.get(number)?.controller===controller)pending.delete(number);
+  });
+  pending.set(number,{controller,promise});
+  return promise;
+ }
+ function schedule(){
+  const available=pages();
+  if(background||!isActive()||!available?.size)return;
+  const page=visible();
+  const candidate=n=>n!==page&&available.has(n)&&!attempted.has(n)&&!cache.has('en:'+n)&&!pending.has(n);
+  let next=[page+1,page+2,page+3,page-1].find(candidate);
+  if(next===undefined)for(const number of available){if(candidate(number)){next=number;break;}}
+  if(next===undefined)return;
+  attempted.add(next);
+  const start=revision;
+  background=get(next);
+  background.finally(()=>{
+   if(revision!==start)return;
+   background=null;
+   setTimeout(()=>{if(revision===start)schedule();},0);
+  });
+ }
+ function reset(){
+  revision++;
+  for(const {controller} of pending.values())controller.abort();
+  pending.clear();attempted.clear();background=null;
+ }
+ return {get,schedule,reset};
+}
 async function render(url,title,root,token,citation=''){
  const publicationMatch=document.body.className.match(/(?:^|\s)postid-(\d+)(?:\s|$)/);
  // These are candidates only. The server must match the requested PDF, and
@@ -90,20 +134,20 @@ async function render(url,title,root,token,citation=''){
   })();
   return scientificDocumentCheck;
  }
- async function scientificGeometryPage(number){
+ async function scientificGeometryPage(number,signal){
   if(!scientificPublicationId||!config.scientificBlocksApi||language.value!=='en')return null;
   try{
    const endpoint=new URL(config.scientificBlocksApi,window.location.href);
    endpoint.pathname=endpoint.pathname.replace(/\/$/,'')+'/'+scientificPublicationId+'/'+number;
    endpoint.searchParams.set('pdf_url',url);
-   const response=await fetch(endpoint.toString(),{credentials:'same-origin'});
+   const response=await fetch(endpoint.toString(),{credentials:'same-origin',signal});
    if(!response.ok)return null;
    const payload=await response.json();
    if(payload.schemaVersion!==1||payload.coordinateSystem!=='pdfjs-viewport-1'||payload.publicationId!==scientificPublicationId||payload.page!==number||payload.pdfHash!==scientificPdfHash)return null;
    return payload;
   }catch(_){return null;}
  }
- async function scientificEnglishPage(number){
+ async function scientificEnglishPage(number,signal){
   if(!scientificPublicationId||!config.scientificTranslationApi||language.value!=='en')return null;
   try{
    const endpoint=new URL(config.scientificTranslationApi,window.location.href);
@@ -111,7 +155,7 @@ async function render(url,title,root,token,citation=''){
    endpoint.searchParams.set('pdf_url',url);
    endpoint.searchParams.set('page',String(number));
    endpoint.searchParams.set('language','en');
-   const response=await fetch(endpoint.toString(),{credentials:'same-origin'});
+   const response=await fetch(endpoint.toString(),{credentials:'same-origin',signal});
    if(!response.ok)return null;
    const payload=await response.json();
    return payload&&payload.publication_id===scientificPublicationId&&payload.page===number&&
@@ -125,13 +169,13 @@ async function render(url,title,root,token,citation=''){
  // unaligned pages use the readable English version instead.
  // Prefer explicitly reviewed bilingual blocks over speculative per-line matching.
  // This GET never sends page text to an AI service.
- async function scientificApprovedOcr(doc,number){
+ async function scientificApprovedOcr(doc,number,signal){
   if(!scientificPublicationId||!config.scientificOcrApi||language.value!=='en')return null;
   try{
    const endpoint=new URL(config.scientificOcrApi,window.location.href);
    endpoint.pathname=endpoint.pathname.replace(/\/$/,'')+'/'+scientificPublicationId+'/'+number;
    endpoint.searchParams.set('pdf_url',url);
-   const res=await fetch(endpoint.toString(),{credentials:'same-origin'});
+   const res=await fetch(endpoint.toString(),{credentials:'same-origin',signal});
    if(!res.ok)return null;
    const data=await res.json();
    if(data.schemaVersion!==1||data.publicationId!==scientificPublicationId||
@@ -217,13 +261,15 @@ async function render(url,title,root,token,citation=''){
     translation:blocks.map(b=>b.translation).join('\n\n')};
   }catch(_){return null;}
  }
- async function scientificStoredPage(doc,number,target){
+ async function scientificStoredPage(doc,number,target,signal){
   if(target!=='en'||!(await verifyScientificDocument(doc)))return null;
-  const approvedOcr=await scientificApprovedOcr(doc,number);
+  if(signal?.aborted)return null;
+  const approvedOcr=await scientificApprovedOcr(doc,number,signal);
+  if(signal?.aborted)return null;
   if(approvedOcr){
    // Always obtain the full saved version for the explicit reading control.
    // A partial approved overlay is NOT a complete English page in PDF mode.
-   const completeText=await scientificEnglishPage(number);
+   const completeText=await scientificEnglishPage(number,signal);
    if(completeText){
     approvedOcr.scientificText=completeText;
     approvedOcr.translation=completeText;
@@ -232,10 +278,11 @@ async function render(url,title,root,token,citation=''){
    approvedOcr.pdfVerified=true;
    return approvedOcr;
   }
-  const geometry=await scientificGeometryPage(number);
+  const geometry=await scientificGeometryPage(number,signal);
+  if(signal?.aborted)return null;
   const savedText=geometry&&typeof geometry.readingTranslation==='string'?
     geometry.readingTranslation.trim():'';
-  const translated=savedText||(await scientificEnglishPage(number))||'';
+  const translated=savedText||(await scientificEnglishPage(number,signal))||'';
   if(!translated.trim())return null;
   const rows=geometry&&Array.isArray(geometry.blocks)?geometry.blocks:[];
   const verified=Boolean(geometry&&geometry.overlayAvailable===true&&rows.length&&
@@ -547,6 +594,13 @@ async function render(url,title,root,token,citation=''){
     if(!manifest)throw Error('Mismatched English page status');
     if(token!==session)return;
     const previous=availability;availability=manifest;
+    if(previous){
+     for(const n of previous.translated){
+      if(!availability.translated.has(n)||previous.overlays.has(n)!==availability.overlays.has(n)){
+       translationCache.delete('en:'+n);translationFailures.delete('en:'+n);
+      }
+     }
+    }
     // Newly activated PDFs must not reuse the earlier optimized-reading cache.
     for(const n of availability.overlays){
      if(!previous||!previous.overlays.has(n)){
@@ -560,6 +614,7 @@ async function render(url,title,root,token,citation=''){
     quickCounter.title=uiLang==='it'?'Pagine con inglese salvato':'Pages with saved English';
     availabilityNext.disabled=!availability.overlays.size;
     paintAvailabilityMarks();
+    englishPrefetch.schedule();
    }catch(error){
     if(token===session){
      availability=null;availabilityPanel.hidden=false;
@@ -954,6 +1009,15 @@ async function render(url,title,root,token,citation=''){
   let translatedText='',translationGeneration=0,translationMode=false,translationWorker=false,readingMode=false;
   let translationActivePage=0;
   const translationCache=new Map(),translationPending=new Set(),translationFailures=new Map();
+  const englishPrefetch=createScientificPrefetch({
+   load:(number,signal)=>scientificStoredPage(doc,number,'en',signal),
+   cache:translationCache,
+   isActive:()=>translationMode&&language.value==='en'&&token===session,
+   visible:visiblePageForTranslation,
+   pages:()=>availability?.translated,
+   generation:()=>translationGeneration
+  });
+  stopEnglishPrefetch=englishPrefetch.reset;
   const translationProgress=new Map();
   let translationBusyPage=0;
   // Persistent per-device cache, keyed by PDF fingerprint + page text digest + target language.
@@ -1440,7 +1504,7 @@ async function render(url,title,root,token,citation=''){
    const job=(async()=>{
     try{
      let entry=translationCache.get('en:'+number);
-     if(!entry)entry=await scientificStoredPage(doc,number,'en');
+     if(!entry)entry=await englishPrefetch.get(number);
      if(token!==session||!section.isConnected)return;
      if(entry)translationCache.set('en:'+number,entry);
      if(['overlay','sheet-overlay'].includes(scientificPagePresentation(entry))){
@@ -1864,12 +1928,13 @@ async function render(url,title,root,token,citation=''){
    translationActivePage=number;
    const cached=translationCache.get(language.value+':'+number);
    if(cached){showOverlays();translationStatus.textContent=t(6)+' '+number;syncScientificReading(number,cached);}
-   // Strictly one active page: never queue adjacent or previously visible pages.
+   // The foreground queue updates only the visible page.
    translationPending.clear();
    const key=language.value+':'+number,failed=translationFailures.get(key);
    if(!translationCache.has(key)&&(!failed||Date.now()>=failed.until))translationPending.add(number);
    showTranslationLoading();
    if(!translationWorker)processTranslationQueue();
+   englishPrefetch.schedule();
   }
   async function processTranslationQueue(){
    if(translationWorker)return;
@@ -1891,7 +1956,7 @@ async function render(url,title,root,token,citation=''){
       showTranslationLoading();
       translationStatus.textContent='Traduzione pagina '+number+'…';
       if(target==='en'){
-       const saved=await scientificStoredPage(doc,number,target);
+       const saved=await englishPrefetch.get(number);
        if(!translationMode||generation!==translationGeneration||token!==session)break;
        if(number!==visiblePageForTranslation())continue;
        if(saved){
@@ -2030,6 +2095,7 @@ async function render(url,title,root,token,citation=''){
   }
   function setTranslationMode(enabled){
    translationMode=enabled;translationGeneration++;
+   englishPrefetch.reset();
    quickEnglish.setAttribute('aria-pressed',String(enabled&&language.value==='en'));
    dockEnglish.setAttribute('aria-pressed',String(enabled&&language.value==='en'));
    dockEnglish.classList.toggle('is-active',enabled&&language.value==='en');
@@ -2059,7 +2125,7 @@ async function render(url,title,root,token,citation=''){
    dockEnglish.setAttribute('aria-pressed',String(translationMode&&language.value==='en'));
    if(readingMode)setReadingMode(false);
    readingAutoOptOut=false;
-   translationGeneration++;translationPending.clear();clearOverlays();
+   translationGeneration++;englishPrefetch.reset();translationPending.clear();clearOverlays();
    if(translationMode)queueVisibleTranslation();
   };
   translationSpeak.onclick=()=>{
