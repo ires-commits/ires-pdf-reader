@@ -17,8 +17,8 @@ def source_functions(source):
         i=source.index(start)
         return source[i:source.index(end,i)]
     return (
-        part("async function scientificApprovedOcr(",
-             "async function scientificStoredPage("),
+        part("function scientificPagePresentation(", "function createScientificPrefetch(")
+        + part("async function scientificApprovedOcr(", "async function scientificStoredPage("),
         part("function paintTranslationBlocks(","function visiblePageForTranslation(){")
     )
 
@@ -96,7 +96,7 @@ def html(parser,renderer,scale,d):
         transparent:getComputedStyle(texts.find(n=>n.dataset.maskMode)||cv).backgroundColor,
         sampledBackground:mask?getComputedStyle(mask).backgroundColor:null
       };
-    })();
+    })().catch(error=>{window.__qa={error:String(error)};});
     """
     script=(script.replace("__DATA__",data).replace("__SCALE__",str(scale))
       .replace("__PARSER__",parser).replace("__RENDERER__",renderer))
