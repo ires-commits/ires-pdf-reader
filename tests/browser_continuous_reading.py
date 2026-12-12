@@ -58,6 +58,8 @@ const el=(tag,cls,text)=>{
  return node;
 };
 const setReadingMode=()=>{};
+const updateAvailabilityCurrent=()=>{};
+const syncBookmarkDock=()=>{};
 const englishPrefetch={get:async n=>{
  window.__requests.push(n);
  await new Promise(resolve=>setTimeout(resolve,35));
